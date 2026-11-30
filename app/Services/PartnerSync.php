@@ -194,6 +194,20 @@ class PartnerSync
                 }
             }
 
+            // A row the partner no longer sends was permanently deleted
+            // there (soft deletes still arrive, with deleted_at). Drop its
+            // copy and mapping, or it lingers in Partners Data Management
+            // forever (2026-11-30: M&K's removed CLEAR SIGHT stayed on DSPPR).
+            // Safe: products/TSAs always come as the FULL list, and a failed
+            // feed call throws before reaching here.
+            $sent = array_map('strval', array_column($rows, 'id'));
+            $stale = $map->filter(fn ($localId, $sourceId) => !in_array((string) $sourceId, $sent, true));
+            if ($stale->isNotEmpty()) {
+                DB::table($table)->whereIn('id', $stale->values())->delete();
+                DB::table('partner_imports')->where(['partner' => $slug, 'resource' => $resource])
+                    ->whereIn('source_id', $stale->keys())->delete();
+            }
+
             $known = DB::table('partner_imports')->where('resource', $resource)->pluck('local_id');
             DB::table($table)->whereNotIn('id', $known)->delete();
         });

@@ -81,6 +81,41 @@ class PartnersDataManagementTest extends TestCase
         Http::assertSent(fn (HttpRequest $r) => $r->hasHeader('Authorization', 'Bearer shh'));
     }
 
+    /** 2026-11-30: M&K removed CLEAR SIGHT, but it stayed on Partners DSPPR. */
+    public function test_a_product_or_tsa_the_partner_deleted_is_removed_on_the_next_sync(): void
+    {
+        $this->syncPeak();
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake([
+            'peak-co*/api/tsd-feed/products' => Http::response(['rows' => []]),
+            'peak-co*/api/tsd-feed/tsas' => Http::response(['rows' => []]),
+            'peak-co*/api/tsd-feed/orders*' => Http::response(['rows' => []]),
+            'peak-co*/api/tsd-feed/product-costs*' => Http::response(['rows' => []]),
+        ]);
+        app(PartnerSync::class)->sync('peak-co');
+
+        DataSet::onPartners(function () {
+            $this->assertSame(0, Product::withTrashed()->count());
+            $this->assertSame(0, TsaShift::withTrashed()->count());
+            $this->assertSame(0, DB::table('partner_imports')->whereIn('resource', ['product', 'tsa'])->count());
+        });
+    }
+
+    public function test_a_broken_feed_reply_removes_nothing(): void
+    {
+        $this->syncPeak();
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['peak-co*/api/tsd-feed/*' => Http::response(['error' => 'oops'])]);
+
+        try {
+            app(PartnerSync::class)->sync('peak-co');
+            $this->fail('expected the broken feed to throw');
+        } catch (\RuntimeException) {
+        }
+
+        DataSet::onPartners(fn () => $this->assertSame(['PEAKGLOW'], Product::pluck('display_name')->all()));
+    }
+
     public function test_sync_command_clears_tsd_seed_rows_even_without_a_secret(): void
     {
         config(['partners.secret' => '']);

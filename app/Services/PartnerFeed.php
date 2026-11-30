@@ -32,12 +32,21 @@ class PartnerFeed
     {
         $url = rtrim(self::partners()[$slug]['url'], '/') . '/api/tsd-feed/' . $resource;
 
-        return Http::withToken((string) config('partners.secret'))
+        $json = Http::withToken((string) config('partners.secret'))
             ->acceptJson()
             ->timeout(config('partners.timeout', 60))
             ->retry(2, 1000, throw: false)
             ->get($url, $query)
             ->throw()
-            ->json('rows', []);
+            ->json();
+
+        // A reply without a rows list is a broken feed, not "no rows" —
+        // treating it as empty would remove every product/TSA of that
+        // partner (PartnerSync prunes what a full list leaves out).
+        if (!is_array($json) || !is_array($json['rows'] ?? null)) {
+            throw new \RuntimeException("Partner feed {$slug}/{$resource} returned no rows list.");
+        }
+
+        return $json['rows'];
     }
 }
