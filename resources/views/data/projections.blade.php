@@ -512,7 +512,10 @@
             const ownCard = input.closest('.pj-card');
             const leadsNeededEl = ownCard?.querySelector('[data-out="leads_needed"]');
             const leadsNeeded = leadsNeededEl ? Number(leadsNeededEl.textContent.replace(/,/g, '')) : 0;
-            if (!leadsNeeded) return;
+            if (!leadsNeeded) {
+                window.showToast?.('Not saved: set this card\'s Number of Leads first.', 'error');
+                return;
+            }
             fraction = typed / leadsNeeded;
         } else if (input.dataset.amount === '1') {
             // Partners' Tax Allocation: saved as the typed amount itself.
@@ -536,7 +539,13 @@
             const ownCard = input.closest('.pj-card');
             const grossSalesEl = ownCard?.querySelector('[data-gross-sales="1"]');
             const grossSales = grossSalesEl ? parseMoney(grossSalesEl.value) : 0;
-            if (!grossSales) return;
+            // A ₱ amount is stored as a % of Gross Sales, so with Gross
+            // Sales at 0 there is nothing to store — say so instead of
+            // silently dropping the edit (2026-12-01, "it can't save").
+            if (!grossSales) {
+                window.showToast?.('Not saved: enter Gross Sales (or Number of Leads / Orders) on this card first. Costs are kept as a % of Gross Sales.', 'error');
+                return;
+            }
             fraction = typed / grossSales;
         } else {
             fraction = typed / 100;
