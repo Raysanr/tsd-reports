@@ -270,6 +270,8 @@ Route::middleware(['auth', 'active', 'last-seen', 'guest-modules', 'normal-pages
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
 
         Route::middleware('role:super_admin,admin')->group(function () {
+            // Daily Target bubble, team total for admins (2026-12-01)
+            Route::get('/api/team-target', [\App\Http\Controllers\CallTracker\TsaStatusController::class, 'teamTarget'])->name('tsa-status.team-target');
             Route::get('/tsa-management', [\App\Http\Controllers\CallTracker\TsaManagementController::class, 'index'])->name('tsa-management');
             Route::post('/tsa-management', [\App\Http\Controllers\CallTracker\TsaManagementController::class, 'store'])->name('tsa-management.store');
             Route::get('/tsa-management/pos-users', [\App\Http\Controllers\CallTracker\TsaManagementController::class, 'searchPosUsers'])->name('tsa-management.pos-users');

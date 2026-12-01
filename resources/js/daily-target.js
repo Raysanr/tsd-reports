@@ -15,9 +15,11 @@ if (root && !window.__dailyTargetBubble) {
     window.__dailyTargetBubble = true;
 
     const ENDPOINT = root.dataset.endpoint;
+    const TEAM = root.dataset.team === '1'; // admin: whole team's total
+    const LABEL = TEAM ? "Team target today" : "Today's target";
     const CACHE_KEY = `dailyTarget.v1.${root.dataset.tsa}`;
     const POS_KEY = 'dailyTarget.pos.v1';
-    const R = 22;
+    const R = 33;
     const CIRC = 2 * Math.PI * R;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const peso = (n) => '₱' + Math.round(Number(n || 0)).toLocaleString('en-PH');
@@ -30,7 +32,7 @@ if (root && !window.__dailyTargetBubble) {
 html.dark #dt{--dt-bg:rgba(15,23,42,.82);--dt-fg:#f1f5f9;--dt-muted:#94a3b8;--dt-line:rgba(255,255,255,.08);--dt-track:#334155}
 #dt[data-side=right]{right:16px}#dt[data-side=left]{left:16px}
 #dt.dt-dragging{transition:none!important;cursor:grabbing}
-#dt-btn{all:unset;box-sizing:border-box;position:relative;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+#dt-btn{all:unset;box-sizing:border-box;position:relative;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
     background:var(--dt-bg);backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
     box-shadow:0 0 0 1px var(--dt-line),0 10px 30px -8px rgba(15,23,42,.35),0 2px 6px rgba(15,23,42,.08);
     transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s}
@@ -38,37 +40,37 @@ html.dark #dt{--dt-bg:rgba(15,23,42,.82);--dt-fg:#f1f5f9;--dt-muted:#94a3b8;--dt
 #dt-btn:focus-visible{box-shadow:0 0 0 3px rgba(16,185,129,.55),0 10px 30px -8px rgba(15,23,42,.35)}
 #dt-btn svg{position:absolute;inset:0;transform:rotate(-90deg)}
 #dt-ring{transition:stroke-dashoffset .9s cubic-bezier(.22,1,.36,1)}
-#dt-pct{font-size:13px;font-weight:700;color:var(--dt-fg);letter-spacing:-.02em;line-height:1}
-#dt-pct small{font-size:9px;font-weight:600;color:var(--dt-muted);margin-left:1px}
+#dt-pct{font-size:19px;font-weight:700;color:var(--dt-fg);letter-spacing:-.02em;line-height:1}
+#dt-pct small{font-size:12px;font-weight:600;color:var(--dt-muted);margin-left:1px}
 #dt[data-hit] #dt-btn{box-shadow:0 0 0 1px rgba(16,185,129,.35),0 10px 30px -8px rgba(16,185,129,.55)}
-#dt-dot{position:absolute;top:3px;right:3px;width:10px;height:10px;border-radius:50%;background:var(--dt-a1);box-shadow:0 0 0 2px var(--dt-bg);display:none}
+#dt-dot{position:absolute;top:5px;right:5px;width:13px;height:13px;border-radius:50%;background:var(--dt-a1);box-shadow:0 0 0 2px var(--dt-bg);display:none}
 #dt[data-pending] #dt-dot{display:block;animation:dt-blink 1.6s ease-in-out infinite}
 @keyframes dt-blink{50%{opacity:.35}}
-#dt-card{position:absolute;top:50%;width:272px;padding:16px 16px 14px;border-radius:20px;color:var(--dt-fg);
+#dt-card{position:absolute;top:50%;width:340px;padding:20px 20px 18px;border-radius:20px;color:var(--dt-fg);
     background:var(--dt-bg);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);
     box-shadow:0 0 0 1px var(--dt-line),0 24px 48px -12px rgba(15,23,42,.35);
     opacity:0;pointer-events:none;transform:translateY(-50%) scale(.92);transition:opacity .18s ease,transform .28s cubic-bezier(.34,1.56,.64,1)}
-#dt[data-side=right] #dt-card{right:72px;transform-origin:right center}
-#dt[data-side=left] #dt-card{left:72px;transform-origin:left center}
+#dt[data-side=right] #dt-card{right:100px;transform-origin:right center}
+#dt[data-side=left] #dt-card{left:100px;transform-origin:left center}
 #dt[data-open] #dt-card{opacity:1;pointer-events:auto;transform:translateY(-50%) scale(1)}
-.dt-eyebrow{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dt-muted)}
-.dt-chip{font-size:10.5px;letter-spacing:0;text-transform:none;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,.14);color:#b45309;font-weight:600}
+.dt-eyebrow{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dt-muted)}
+.dt-chip{font-size:12.5px;letter-spacing:0;text-transform:none;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,.14);color:#b45309;font-weight:600}
 html.dark .dt-chip{color:#fbbf24}
 #dt[data-hit] .dt-chip{background:rgba(16,185,129,.14);color:#047857}
 html.dark #dt[data-hit] .dt-chip{color:#34d399}
-.dt-big{margin-top:8px;font-size:30px;font-weight:750;letter-spacing:-.035em;line-height:1}
-.dt-big span{font-size:13px;font-weight:500;color:var(--dt-muted);letter-spacing:0;margin-left:6px}
-.dt-bar{position:relative;margin-top:14px;height:8px;border-radius:999px;background:var(--dt-track);overflow:hidden;display:flex}
+.dt-big{margin-top:8px;font-size:38px;font-weight:750;letter-spacing:-.035em;line-height:1}
+.dt-big span{font-size:15px;font-weight:500;color:var(--dt-muted);letter-spacing:0;margin-left:6px}
+.dt-bar{position:relative;margin-top:14px;height:10px;border-radius:999px;background:var(--dt-track);overflow:hidden;display:flex}
 .dt-bar i{display:block;height:100%;transition:width .9s cubic-bezier(.22,1,.36,1)}
 #dt-bc{background:linear-gradient(90deg,var(--dt-a1),var(--dt-a2))}
 #dt[data-hit] #dt-bc{background:linear-gradient(90deg,var(--dt-g1),var(--dt-g2))}
 #dt-bp{background:repeating-linear-gradient(45deg,rgba(245,158,11,.55) 0 4px,rgba(245,158,11,.25) 4px 8px)}
 .dt-legend{margin-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.dt-legend div{font-size:10.5px;color:var(--dt-muted);line-height:1.3}
-.dt-legend b{display:block;font-size:13px;font-weight:650;color:var(--dt-fg);letter-spacing:-.01em}
+.dt-legend div{font-size:12.5px;color:var(--dt-muted);line-height:1.3}
+.dt-legend b{display:block;font-size:16px;font-weight:650;color:var(--dt-fg);letter-spacing:-.01em}
 .dt-legend em{font-style:normal;display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:1px}
-.dt-foot{margin-top:12px;padding-top:10px;border-top:1px solid var(--dt-line);font-size:10.5px;color:var(--dt-muted);display:flex;justify-content:space-between}
-.dt-float{position:absolute;left:50%;top:-6px;transform:translateX(-50%);padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;
+.dt-foot{margin-top:12px;padding-top:10px;border-top:1px solid var(--dt-line);font-size:12.5px;color:var(--dt-muted);display:flex;justify-content:space-between}
+.dt-float{position:absolute;left:50%;top:-6px;transform:translateX(-50%);padding:3px 9px;border-radius:999px;font-size:15px;font-weight:700;white-space:nowrap;
     color:#fff;background:linear-gradient(135deg,var(--dt-g1),var(--dt-g2));box-shadow:0 6px 16px -4px rgba(16,185,129,.6);pointer-events:none;animation:dt-float 1.6s cubic-bezier(.22,1,.36,1) forwards}
 @keyframes dt-float{0%{opacity:0;transform:translate(-50%,8px) scale(.8)}15%{opacity:1;transform:translate(-50%,0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-34px)}}
 #dt-btn.dt-pop{animation:dt-pop .6s cubic-bezier(.34,1.56,.64,1)}
@@ -84,7 +86,7 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
     el.hidden = true;
     el.innerHTML = `
         <div id="dt-card" role="dialog" aria-label="Today's target">
-            <div class="dt-eyebrow">Today's target <span class="dt-chip" id="dt-chip"></span></div>
+            <div class="dt-eyebrow">${LABEL} <span class="dt-chip" id="dt-chip"></span></div>
             <div class="dt-big" id="dt-big"></div>
             <div class="dt-bar" aria-hidden="true"><i id="dt-bc"></i><i id="dt-bp"></i></div>
             <div class="dt-legend">
@@ -92,16 +94,16 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
                 <div><em style="background:repeating-linear-gradient(45deg,rgba(245,158,11,.7) 0 2px,rgba(245,158,11,.3) 2px 4px)"></em>Pending<b id="dt-lp"></b></div>
                 <div>Target<b id="dt-lt"></b></div>
             </div>
-            <div class="dt-foot"><span>Pending = not yet synced from Pancake</span><span id="dt-upd"></span></div>
+            <div class="dt-foot"><span id="dt-note">Pending = not yet synced from Pancake</span><span id="dt-upd"></span></div>
         </div>
         <button id="dt-btn" type="button" aria-expanded="false" aria-controls="dt-card">
-            <svg width="60" height="60" viewBox="0 0 60 60" aria-hidden="true">
+            <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
                 <defs>
                     <linearGradient id="dt-ga" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#f97316"/></linearGradient>
                     <linearGradient id="dt-gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#14b8a6"/></linearGradient>
                 </defs>
-                <circle cx="30" cy="30" r="${R}" fill="none" stroke="var(--dt-track)" stroke-width="4.5"/>
-                <circle id="dt-ring" cx="30" cy="30" r="${R}" fill="none" stroke="url(#dt-ga)" stroke-width="4.5" stroke-linecap="round"
+                <circle cx="44" cy="44" r="${R}" fill="none" stroke="var(--dt-track)" stroke-width="6"/>
+                <circle id="dt-ring" cx="44" cy="44" r="${R}" fill="none" stroke="url(#dt-ga)" stroke-width="6" stroke-linecap="round"
                         stroke-dasharray="${CIRC}" stroke-dashoffset="${CIRC}"/>
             </svg>
             <span id="dt-pct"></span>
@@ -118,7 +120,7 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
     function applyPos(pos) {
         el.dataset.side = pos.side === 'left' ? 'left' : 'right';
         const y = Math.min(Math.max(pos.y ?? 62, 8), 88);
-        el.style.setProperty('--dt-y', `calc(${y}vh - 30px)`);
+        el.style.setProperty('--dt-y', `calc(${y}vh - 44px)`);
     }
     let pos = { side: 'right', y: 62 };
     try { pos = { ...pos, ...JSON.parse(localStorage.getItem(POS_KEY) || '{}') }; } catch (e) { /* default */ }
@@ -137,7 +139,7 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
         el.classList.add('dt-dragging');
         close();
         el.dataset.side = e.clientX < window.innerWidth / 2 ? 'left' : 'right';
-        el.style.setProperty('--dt-y', `${Math.min(Math.max(e.clientY - 30, 8), window.innerHeight - 68)}px`);
+        el.style.setProperty('--dt-y', `${Math.min(Math.max(e.clientY - 44, 8), window.innerHeight - 96)}px`);
     });
     btn.addEventListener('pointerup', (e) => {
         if (!drag) return;
@@ -187,9 +189,10 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
         $('dt-lc').textContent = peso(t.confirmed);
         $('dt-lp').textContent = peso(t.pending);
         $('dt-lt').textContent = peso(t.target);
+        if (t.team) $('dt-note').textContent = `${t.tsas} TSA${t.tsas === 1 ? '' : 's'} on shift today`;
         btn.setAttribute('aria-label', t.hit
-            ? `Today's target hit. ${peso(t.achieved)} of ${peso(t.target)}.`
-            : `Today's target: ${peso(t.remaining)} left, ${Math.floor(pct)}% done.`);
+            ? `${LABEL} hit. ${peso(t.achieved)} of ${peso(t.target)}.`
+            : `${LABEL}: ${peso(t.remaining)} left, ${Math.floor(pct)}% done.`);
         updatedAt = Date.now();
         tickUpdated();
         try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t, d: new Date().toDateString() })); } catch (e) { /* full */ }
@@ -241,7 +244,7 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
     }
 
     // Called by calls.js right after a successful upsell, with fresh figures.
-    window.announceDailyTarget = function (t, added) {
+    if (!TEAM) window.announceDailyTarget = function (t, added) {
         const wasHit = state?.hit === true;
         render(t);
         if (!t) return;

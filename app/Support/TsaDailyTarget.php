@@ -51,6 +51,58 @@ class TsaDailyTarget
         return $value;
     }
 
+    /** Team total for the admin bubble (explicit request, 2026-12-01: "do
+     *  team total"): every active TSA working today (rest day left out) who
+     *  has a Daily Target, their targets and sales summed. Cached
+     *  CACHE_SECONDS, one key for all admins. null when nobody has a target. */
+    public static function cachedTeamTotal(): ?array
+    {
+        $key = 'tsa_daily_target.team.' . today()->toDateString();
+        $value = Cache::remember($key, self::CACHE_SECONDS, fn () => self::teamTotal() ?? ['none' => true]);
+
+        return isset($value['none']) ? null : $value;
+    }
+
+    public static function teamTotal(?Carbon $date = null): ?array
+    {
+        $date ??= today();
+        $target = $confirmed = $pending = 0.0;
+        $count = 0;
+
+        $tsas = TsaShift::with('restDays')->where('active', true)->get();
+        foreach ($tsas as $tsa) {
+            if ($tsa->isOffOn($date)) {
+                continue;
+            }
+            $one = self::for($tsa, $date);
+            if ($one === null) {
+                continue;
+            }
+            $target    += $one['target'];
+            $confirmed += $one['confirmed'];
+            $pending   += $one['pending'];
+            $count++;
+        }
+        if ($count === 0 || $target <= 0) {
+            return null;
+        }
+
+        $achieved = $confirmed + $pending;
+
+        return [
+            'team'      => true,
+            'tsas'      => $count,
+            'target'    => round($target, 2),
+            'confirmed' => round($confirmed, 2),
+            'pending'   => round($pending, 2),
+            'achieved'  => round($achieved, 2),
+            'remaining' => round(max(0, $target - $achieved), 2),
+            'over'      => round(max(0, $achieved - $target), 2),
+            'percent'   => (int) min(100, floor($achieved / $target * 100)),
+            'hit'       => $achieved >= $target,
+        ];
+    }
+
     /** null when this TSA has no Daily Target set for this month. */
     public static function for(TsaShift $tsa, ?Carbon $date = null): ?array
     {

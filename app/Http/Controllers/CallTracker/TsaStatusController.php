@@ -178,6 +178,13 @@ class TsaStatusController extends Controller
         return response()->json(['target' => \App\Support\TsaDailyTarget::cachedFor($tsa)]);
     }
 
+    /** Admin version of the Daily Target bubble: the whole team's total
+     *  (TsaDailyTarget::teamTotal()). Route is admin-only. */
+    public function teamTarget()
+    {
+        return response()->json(['target' => \App\Support\TsaDailyTarget::cachedTeamTotal()]);
+    }
+
     /**
      * TSA Logs — the timestamped history behind the topbar dropdown, so an
      * admin can see when each TSA actually logged in/took a break/etc.
