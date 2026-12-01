@@ -3635,6 +3635,36 @@ class ExpectedIncomeReportSmokeTest extends TestCase
         $this->assertSame('2', $matches[1] ?? null);
     }
 
+    /** Excluded Leads (uncalled orders tagged RESTOCKING ORDERS / VIP /
+     *  EXCLUDED LEADS — the Leads Report's Excluded Leads column) are left
+     *  out of Number of Leads (explicit request, 2026-12-01). */
+    public function test_number_of_leads_leaves_out_excluded_leads(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $tsa = TsaShift::where('team', 'SH Naturals')->first();
+        $today = now()->toDateString();
+
+        $make = fn (string $id, array $tags, ?string $disposition) => Order::create([
+            'pancake_order_id' => $id, 'team' => 'SH Naturals', 'tsa_name' => $tsa->tsa_key,
+            'disposition' => $disposition, 'product' => 'Sinuxyl',
+            'raw_tags' => array_merge([strtoupper($tsa->tsa_key)], $tags),
+            'is_upsell' => false, 'status_code' => 1, 'pancake_created_at' => now(), 'synced_at' => now(),
+        ]);
+        $make('ei-excl-called', ['CONFIRMED VIA CALL'], 'CONFIRMED VIA CALL');
+        $make('ei-excl-plain', [], null);
+        $make('ei-excl-vip', ['VIP - CRD'], null);
+        $make('ei-excl-restock', ['RESTOCKING ORDERS'], null);
+        $make('ei-excl-tagged', ['EXCLUDED LEADS'], null);
+
+        $expectedIncome = $this->actingAs($admin)->get(route('data.expected-income', [
+            'date_from' => $today, 'date_to' => $today, 'team' => 'sh-naturals',
+        ]));
+
+        $expectedIncome->assertOk();
+        preg_match('/data-out="number_of_leads"[^>]*>([^<]*)</', $expectedIncome->getContent(), $matches);
+        $this->assertSame('2', $matches[1] ?? null);
+    }
+
     /** Real production bug, root-caused live 2026-10-09 (screenshot): the
      *  top "Telesales Expected Performance" summary row's own product card
      *  showed Number of Leads 13 for CLEAR SIGHT while Leads Report showed

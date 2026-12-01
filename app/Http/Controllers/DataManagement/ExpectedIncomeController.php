@@ -2235,6 +2235,11 @@ class ExpectedIncomeController extends Controller
 
             foreach ($orderTeams as $orderTeam) {
                 $dayOrders = $dayOrdersByTeamAndDate->get("{$orderTeam}:{$dateStr}", collect());
+                // Excluded Leads (explicit request, 2026-12-01: "not include
+                // to the Number of Leads the excluded leads") — the exact set
+                // the Leads Report's Excluded Leads column counts (uncalled
+                // orders tagged RESTOCKING ORDERS / VIP / EXCLUDED LEADS).
+                $excludedIds = ProductPerformance::ordersForColumn($dayOrders, 'restocking')->pluck('id')->flip();
 
                 foreach ($products as $product) {
                     // Same exclusion filter tally() itself applies before
@@ -2246,7 +2251,7 @@ class ExpectedIncomeController extends Controller
                     // (2026-10-13 reversal, see ProductPerformance::tally()'s
                     // own doc comment).
                     $matchedOrders = ProductPerformance::matchingOrders($product, $dayOrders, $products)
-                        ->reject(fn ($o) => $o->status_code === 7 || $o->excluded_upsell_seller);
+                        ->reject(fn ($o) => $o->status_code === 7 || $o->excluded_upsell_seller || $excludedIds->has($o->id));
 
                     foreach ($matchedOrders->groupBy('tsa_name') as $tsaName => $ordersForTsa) {
                         $tsaId = $tsaKeyToId->get($tsaName, 'null');

@@ -269,6 +269,29 @@ class PartnersDataManagementTest extends TestCase
         });
     }
 
+    /** Excluded Leads (VIP / RESTOCKING ORDERS / EXCLUDED LEADS, uncalled)
+     *  are left out of Number of Leads on Partners too (2026-12-01). */
+    public function test_partner_number_of_leads_leaves_out_excluded_leads(): void
+    {
+        $this->actingAs($this->admin());
+        $date = '2026-10-05';
+        DataSet::onPartners(function () use ($date) {
+            Product::create(['display_name' => 'PEAKGLOW', 'match_keyword' => 'PEAKGLOW', 'team' => 'PEAK.CO', 'sort_order' => 1]);
+            TsaShift::create(['tsa_key' => 'PEAK.CO:JOANA', 'display_name' => 'Joana', 'team' => 'PEAK.CO', 'active' => true]);
+            foreach (['called' => ['CONFIRMED VIA CALL'], 'plain' => [], 'vip' => ['VIP - CRD'], 'restock' => ['RESTOCKING ORDERS'], 'excl' => ['EXCLUDED LEADS']] as $id => $tags) {
+                \App\Models\Order::create([
+                    'pancake_order_id' => "p-excl-{$id}", 'team' => 'PEAK.CO', 'tsa_name' => 'PEAK.CO:JOANA', 'product' => 'PEAKGLOW',
+                    'disposition' => $id === 'called' ? 'CONFIRMED VIA CALL' : null, 'raw_tags' => array_merge(['PEAKGLOW'], $tags),
+                    'is_upsell' => false, 'status_code' => 1, 'pancake_created_at' => "{$date} 10:00:00", 'synced_at' => "{$date} 10:05:00",
+                ]);
+            }
+        });
+
+        $html = $this->get("/partners/expected-income?date_from={$date}&date_to={$date}&team=peak-co")->assertOk()->getContent();
+        preg_match('/data-out="number_of_leads"[^>]*>([^<]*)</', $html, $m);
+        $this->assertSame('2', $m[1] ?? null);
+    }
+
     /** Explicit request, 2026-11-04: no Fulfillment Fee anywhere in Partners. */
     public function test_partners_have_no_fulfillment_fee(): void
     {
