@@ -70,6 +70,11 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
 .dt-legend div{font-size:12.5px;color:var(--dt-muted);line-height:1.3}
 .dt-legend b{display:block;font-size:16px;font-weight:650;color:var(--dt-fg);letter-spacing:-.01em}
 .dt-legend em{font-style:normal;display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:1px}
+.dt-team{margin-top:12px;padding-top:10px;border-top:1px solid var(--dt-line);display:grid;gap:6px;max-height:180px;overflow:auto}
+.dt-team div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--dt-fg)}
+.dt-team div span:last-child{color:var(--dt-muted)}.dt-team div[data-hit] span:last-child{color:#059669;font-weight:600}
+.dt-warn{margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.12);color:#b45309;font-size:12px;line-height:1.35}
+html.dark .dt-warn{color:#fbbf24}
 .dt-foot{margin-top:12px;padding-top:10px;border-top:1px solid var(--dt-line);font-size:12.5px;color:var(--dt-muted);display:flex;justify-content:space-between}
 .dt-float{position:absolute;left:50%;top:-6px;transform:translateX(-50%);padding:3px 9px;border-radius:999px;font-size:15px;font-weight:700;white-space:nowrap;
     color:#fff;background:linear-gradient(135deg,var(--dt-g1),var(--dt-g2));box-shadow:0 6px 16px -4px rgba(16,185,129,.6);pointer-events:none;animation:dt-float 1.6s cubic-bezier(.22,1,.36,1) forwards}
@@ -95,6 +100,8 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
                 <div><em style="background:repeating-linear-gradient(45deg,rgba(245,158,11,.7) 0 2px,rgba(245,158,11,.3) 2px 4px)"></em>Pending<b id="dt-lp"></b></div>
                 <div>Target<b id="dt-lt"></b></div>
             </div>
+            <div class="dt-team" id="dt-team" hidden></div>
+            <div class="dt-warn" id="dt-warn" hidden></div>
             <div class="dt-foot"><span id="dt-note">Pending = not yet synced from Pancake</span><span id="dt-upd"></span></div>
         </div>
         <button id="dt-btn" type="button" aria-expanded="false" aria-controls="dt-card">
@@ -195,6 +202,18 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
         state = t;
         if (!t) { el.hidden = true; return; }
         el.hidden = false;
+        if (t.team) renderTeam(t);
+        if (t.empty) {
+            // Admin, nobody has a target yet: say so instead of a 0% ring.
+            $('dt-pct').textContent = '—';
+            $('dt-chip').textContent = 'Not set';
+            $('dt-big').innerHTML = 'No target set<span>in Projections</span>';
+            $('dt-bc').style.width = $('dt-bp').style.width = '0%';
+            $('dt-ring').style.strokeDashoffset = String(CIRC);
+            ['dt-lc', 'dt-lp', 'dt-lt'].forEach((id) => { $(id).textContent = '—'; });
+            $('dt-note').textContent = '';
+            return;
+        }
         const pct = Math.min(100, t.target > 0 ? (t.achieved / t.target) * 100 : 0);
         const confPct = Math.min(100, t.target > 0 ? (t.confirmed / t.target) * 100 : 0);
         const pendPct = Math.max(0, pct - confPct);
@@ -214,13 +233,26 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
         $('dt-lc').textContent = peso(t.confirmed);
         $('dt-lp').textContent = peso(t.pending);
         $('dt-lt').textContent = peso(t.target);
-        if (t.team) $('dt-note').textContent = `${t.tsas} TSA${t.tsas === 1 ? '' : 's'} on shift today`;
+        if (t.team) $('dt-note').textContent = `Sales of the ${t.tsas} TSA${t.tsas === 1 ? '' : 's'} below only`;
         btn.setAttribute('aria-label', t.hit
             ? `${LABEL} hit. ${peso(t.achieved)} of ${peso(t.target)}.`
             : `${LABEL}: ${peso(t.remaining)} left, ${Math.floor(pct)}% done.`);
         updatedAt = Date.now();
         tickUpdated();
         try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t, d: new Date().toDateString() })); } catch (e) { /* full */ }
+    }
+
+    function renderTeam(t) {
+        const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+        const rows = t.rows || [];
+        $('dt-team').hidden = !rows.length;
+        $('dt-team').innerHTML = rows.map((r) =>
+            `<div${r.hit ? ' data-hit' : ''}><span>${esc(r.name)}</span><span>${peso(r.achieved)} / ${peso(r.target)}</span></div>`).join('');
+        const missing = t.no_target || [];
+        $('dt-warn').hidden = !missing.length;
+        $('dt-warn').textContent = missing.length
+            ? `Not counted (no Daily Target for their shift in Projections): ${missing.join(', ')}`
+            : '';
     }
 
     function tickUpdated() {

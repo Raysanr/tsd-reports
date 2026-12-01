@@ -68,23 +68,30 @@ class TsaDailyTarget
         $date ??= today();
         $target = $confirmed = $pending = 0.0;
         $count = 0;
+        $rows = [];
+        $noTarget = [];
 
-        $tsas = TsaShift::with('restDays')->where('active', true)->get();
+        $tsas = TsaShift::with('restDays')->where('active', true)->orderBy('sort_order')->get();
         foreach ($tsas as $tsa) {
             if ($tsa->isOffOn($date)) {
                 continue;
             }
+            $name = $tsa->display_name ?: $tsa->tsa_key;
             $one = self::for($tsa, $date);
             if ($one === null) {
+                // Shown by name in the admin card so a missing Projections
+                // target is visible instead of silently shrinking the total.
+                $noTarget[] = $name;
                 continue;
             }
+            $rows[] = ['name' => $name, 'achieved' => $one['achieved'], 'target' => $one['target'], 'hit' => $one['hit']];
             $target    += $one['target'];
             $confirmed += $one['confirmed'];
             $pending   += $one['pending'];
             $count++;
         }
         if ($count === 0 || $target <= 0) {
-            return null;
+            return $noTarget ? ['team' => true, 'empty' => true, 'no_target' => $noTarget] : null;
         }
 
         $achieved = $confirmed + $pending;
@@ -92,6 +99,8 @@ class TsaDailyTarget
         return [
             'team'      => true,
             'tsas'      => $count,
+            'rows'      => $rows,
+            'no_target' => $noTarget,
             'target'    => round($target, 2),
             'confirmed' => round($confirmed, 2),
             'pending'   => round($pending, 2),
