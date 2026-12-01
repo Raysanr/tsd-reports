@@ -35,8 +35,15 @@ class AppServiceProvider extends ServiceProvider
         // can be running in a container that is only now starting, so its
         // schedule:work process (the parent, once — not each schedule:run
         // child) drops those locks before the first tick.
+        //
+        // Same start also clears the commands' OWN "running" flags (2026-12-01):
+        // those are separate from the scheduler locks above, so after a deploy
+        // every sync-today --delta still quit in ~0.2s ("A sync is already
+        // running") until the flag went stale 10 minutes later — confirmed in
+        // upbeat-light's logs, 15:46 deploy, first real run 15:56.
         if ($this->app->runningInConsole() && ($_SERVER['argv'][1] ?? null) === 'schedule:work') {
             self::clearScheduleMutexes();
+            self::clearSyncRunningFlags();
         }
 
         // RequestMemo is never allowed to serve a value older than a write
@@ -108,6 +115,22 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /** Drops every Schedule::withoutOverlapping() lock (database cache store). */
+    /** Pancake/Drive sync commands' own "a run is in progress" settings —
+     *  a run killed by the redeploy never reaches its finally block to reset
+     *  them. */
+    public static function clearSyncRunningFlags(): void
+    {
+        try {
+            foreach (['pancake_sync_running', 'pancake_sync_leads_running', 'drive_sync_running'] as $key) {
+                if (\App\Models\Setting::get($key) === '1') {
+                    \App\Models\Setting::set($key, '');
+                }
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Could not clear sync running flags at scheduler start: ' . $e->getMessage());
+        }
+    }
+
     public static function clearScheduleMutexes(): int
     {
         try {
