@@ -614,12 +614,10 @@ class ProjectionsTest extends TestCase
         $response->assertJsonPath('computed.target_card.conversion_rate', 0.30);
     }
 
-    /** A lone leads_override with no matching conversion_rate_override (or
-     *  vice versa) has no way to produce an Orders number on its own — same
-     *  "partial override does nothing" convention as everywhere else in
-     *  this chain, so it falls through to orders_override/target-derived
-     *  instead of silently multiplying against a stale or zero rate. */
-    public function test_a_lone_leads_override_without_a_conversion_rate_override_does_not_change_orders(): void
+    /** A lone leads_override uses the default Conversion Rate the card
+     *  shows (changed 2026-12-01: M&J's Leads edits did nothing, which read
+     *  as a bug). 5,000 leads x the default 30% = 1,500 orders. */
+    public function test_a_lone_leads_override_uses_the_default_conversion_rate(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $openingShift = ProjectionColumn::where('key', 'opening_shift')->firstOrFail();
@@ -630,9 +628,24 @@ class ProjectionsTest extends TestCase
         );
 
         $response->assertOk();
-        // Untouched — still the target-derived 2,400 from the seeded
-        // 600,000 Net Income Target.
-        $response->assertJsonPath('computed.pnl.orders', 2400);
+        $response->assertJsonPath('computed.pnl.orders', 1500);
+    }
+
+    /** Last edit wins: typing Leads after a typed Orders/Gross Sales drops
+     *  the typed Orders; typing Orders after Leads drops the typed Leads. */
+    public function test_last_edit_wins_between_leads_and_typed_orders(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $openingShift = ProjectionColumn::where('key', 'opening_shift')->firstOrFail();
+
+        $this->actingAs($admin)->patchJson(route('data.projections.update-column', $openingShift), ['orders_override' => 1000])->assertOk();
+        $this->actingAs($admin)->patchJson(route('data.projections.update-column', $openingShift), ['leads_override' => 6000])
+            ->assertJsonPath('computed.pnl.orders', 1800);
+        $this->assertNull($openingShift->fresh()->orders_override);
+
+        $this->actingAs($admin)->patchJson(route('data.projections.update-column', $openingShift), ['orders_override' => 700])
+            ->assertJsonPath('computed.pnl.orders', 700);
+        $this->assertNull($openingShift->fresh()->leads_override);
     }
 
     /** Clearing both overrides back to null restores the target-derived

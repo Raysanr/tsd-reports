@@ -162,6 +162,19 @@ class ProjectionController extends Controller
         // instead of the generic field_updated phrasing (reads as "Locked
         // Opening Shift" not "Updated Is locked from false to true").
         $old = $column->only(array_keys($data));
+        // Last edit wins between the two ways of setting Orders (2026-12-01,
+        // M&J: Leads edits were ignored behind an older typed Orders/Gross
+        // Sales). Typing Leads or Conversion Rate drops the typed Orders;
+        // typing Orders/Gross Sales drops the typed Leads (Conversion stays).
+        if ((array_key_exists('leads_override', $data) && $data['leads_override'] !== null)
+            || (array_key_exists('conversion_rate_override', $data) && $data['conversion_rate_override'] !== null)) {
+            $data['orders_override'] ??= null;
+            if (!array_key_exists('orders_override', $old)) {
+                $old['orders_override'] = $column->orders_override;
+            }
+        } elseif (array_key_exists('orders_override', $data) && $data['orders_override'] !== null) {
+            $column->leads_override = null;
+        }
         $column->update($data);
 
         foreach ($data as $field => $newValue) {

@@ -432,8 +432,15 @@ class ProjectionCalculator
         // so it falls through to orders_override/target-derived instead,
         // same "partial override does nothing" convention as everywhere
         // else in this chain.
-        $orders = ($shift->leads_override !== null && $shift->conversion_rate_override !== null)
-            ? $shift->leads_override * $shift->conversion_rate_override
+        //
+        // A typed Number of Leads with no typed Conversion Rate uses the
+        // default rate the card shows (2026-12-01: M&J's Leads edit did
+        // nothing because only Leads was typed). Only when orders_override
+        // is empty, so existing saved cards keep their figures; editing
+        // Leads/Conversion now clears orders_override (updateColumn()).
+        $conversion = $shift->conversion_rate_override ?? $rates['conversion_rate'];
+        $orders = ($shift->leads_override !== null && ($shift->conversion_rate_override !== null || $shift->orders_override === null))
+            ? $shift->leads_override * $conversion
             : ($shift->orders_override ?? $ordersNeeded);
         $grossSales = $orders * $aov;
         $rates['tax_allocation'] = self::shiftTaxRate($shift->key, $rates);
