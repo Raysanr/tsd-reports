@@ -16,7 +16,7 @@ if (root && !window.__dailyTargetBubble) {
 
     const ENDPOINT = root.dataset.endpoint;
     const TEAM = root.dataset.team === '1'; // admin: whole team's total
-    const LABEL = TEAM ? "Team target today" : "Today's target";
+    const LABEL = root.dataset.label || (TEAM ? "Team target today" : "Today's target");
     const CACHE_KEY = `dailyTarget.v1.${root.dataset.tsa}`;
     const POS_KEY = 'dailyTarget.pos.v1';
     const R = 33;
@@ -71,6 +71,7 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
 .dt-legend b{display:block;font-size:16px;font-weight:650;color:var(--dt-fg);letter-spacing:-.01em}
 .dt-legend em{font-style:normal;display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:1px}
 .dt-team{margin-top:12px;padding-top:10px;border-top:1px solid var(--dt-line);display:grid;gap:6px;max-height:180px;overflow:auto}
+.dt-group{margin:6px 0 0;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dt-muted)}.dt-group:first-child{margin-top:0}
 .dt-team div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--dt-fg)}
 .dt-team div span:last-child{color:var(--dt-muted)}.dt-team div[data-hit] span:last-child{color:#059669;font-weight:600}
 .dt-warn{margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.12);color:#b45309;font-size:12px;line-height:1.35}
@@ -246,8 +247,13 @@ html.dark .dt-warn{color:#fbbf24}
         const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
         const rows = t.rows || [];
         $('dt-team').hidden = !rows.length;
-        $('dt-team').innerHTML = rows.map((r) =>
-            `<div${r.hit ? ' data-hit' : ''}><span>${esc(r.name)}</span><span>${peso(r.achieved)} / ${peso(r.target)}</span></div>`).join('');
+        // Partners: rows come grouped by partner, each group under a small heading.
+        let lastGroup = null;
+        $('dt-team').innerHTML = rows.map((r) => {
+            const head = r.group && r.group !== lastGroup ? `<p class="dt-group">${esc(r.group)}</p>` : '';
+            lastGroup = r.group || lastGroup;
+            return head + `<div${r.hit ? ' data-hit' : ''}><span>${esc(r.name)}</span><span>${peso(r.achieved)} / ${peso(r.target)}</span></div>`;
+        }).join('');
         const missing = t.no_target || [];
         $('dt-warn').hidden = !missing.length;
         $('dt-warn').textContent = missing.length

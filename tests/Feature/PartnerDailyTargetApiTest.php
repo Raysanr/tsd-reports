@@ -57,4 +57,34 @@ class PartnerDailyTargetApiTest extends TestCase
         $this->fetchTarget(['partner' => 'mk'], 'nope')->assertUnauthorized();
         $this->fetchTarget(['partner' => 'nobody'])->assertUnprocessable();
     }
+
+    /** Admin bubble on Partners Data Management (2026-12-01): partner TSAs'
+     *  total vs Partners Projections, grouped by partner, rounded up to the
+     *  next ₱1,000; a partner with no target is listed as not counted. */
+    public function test_admin_team_target_for_partners(): void
+    {
+        $month = now()->format('Y-m');
+        DataSet::onPartners(function () use ($month) {
+            ProjectionColumn::ensureSeededForMonth($month);
+            // 24 orders × ₱1,250 for 1 TSA ÷ 24 days = ₱1,250/day → ₱2,000 rounded up.
+            ProjectionColumn::where('month', $month)->where('key', 'mk_shift')
+                ->update(['orders_override' => 24, 'average_order_value' => 1250, 'tsa_count' => 1]);
+            \App\Models\TsaShift::create(['tsa_key' => 'M&K:ANA', 'display_name' => 'Ana', 'team' => 'M&K', 'active' => true]);
+            \App\Models\TsaShift::create(['tsa_key' => 'M&J:BEA', 'display_name' => 'Bea', 'team' => 'M&J', 'active' => true]);
+        });
+        $admin = \App\Models\User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->getJson(route('calls.tsa-status.team-target', ['dataset' => 'partners']))->assertOk()
+            ->assertJsonPath('target.tsas', 1)
+            ->assertJsonPath('target.target', 2000)
+            ->assertJsonPath('target.rows.0.name', 'Ana')
+            ->assertJsonPath('target.rows.0.group', 'M&K')
+            ->assertJsonPath('target.no_target', ['Bea']);
+
+        // The TSD figure stays separate: no partner TSA in it.
+        $this->actingAs($admin)->getJson(route('calls.tsa-status.team-target'))->assertOk()->assertDontSee('Ana')->assertDontSee('M&K');
+        // Partners pages render the bubble pointed at the Partners total.
+        $this->actingAs($admin)->get('/partners/projections?month=' . $month)->assertOk()
+            ->assertSee('data-label="Partners target today"', false);
+    }
 }

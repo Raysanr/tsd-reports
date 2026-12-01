@@ -1,12 +1,15 @@
 {{-- Daily Target bubble (2026-11-27) — floating progress bubble on every
      module; built by resources/js/daily-target.js (own Vite entry, see its
      header for why). A TSA sees her own target; an admin sees the whole
-     team's total (2026-12-01, TsaDailyTarget::teamTotal()). --}}
+     team's total (2026-12-01, TsaDailyTarget::teamTotal()) — the partner
+     TSAs' total vs Partners Projections while on Partners Data Management. --}}
 @auth
     @if(auth()->user()->isAtLeastAdmin())
+        @php $onPartners = \App\Support\DataSet::isPartners(); @endphp
         <div id="dailyTargetRoot" hidden
-             data-endpoint="{{ route('calls.tsa-status.team-target') }}"
-             data-tsa="team" data-team="1"></div>
+             data-endpoint="{{ route('calls.tsa-status.team-target', $onPartners ? ['dataset' => 'partners'] : []) }}"
+             data-tsa="{{ $onPartners ? 'team-partners' : 'team' }}" data-team="1"
+             data-label="{{ $onPartners ? 'Partners target today' : 'Team target today' }}"></div>
         @vite('resources/js/daily-target.js')
     @elseif(auth()->user()->tsa)
         <div id="dailyTargetRoot" hidden

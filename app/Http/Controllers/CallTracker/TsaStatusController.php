@@ -180,8 +180,14 @@ class TsaStatusController extends Controller
 
     /** Admin version of the Daily Target bubble: the whole team's total
      *  (TsaDailyTarget::teamTotal()). Route is admin-only. */
-    public function teamTarget()
+    public function teamTarget(\Illuminate\Http\Request $request)
     {
+        // ?dataset=partners (2026-12-01): Partners Data Management pages show
+        // the partner TSAs' total against Partners Projections instead.
+        if ($request->query('dataset') === 'partners') {
+            return response()->json(['target' => \App\Support\DataSet::onPartners(fn () => \App\Support\TsaDailyTarget::cachedTeamTotal())]);
+        }
+
         return response()->json(['target' => \App\Support\TsaDailyTarget::cachedTeamTotal()]);
     }
 

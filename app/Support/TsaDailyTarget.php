@@ -30,7 +30,8 @@ class TsaDailyTarget
 
     public static function cacheKey(TsaShift $tsa): string
     {
-        return "tsa_daily_target.{$tsa->id}." . today()->toDateString();
+        // Dataset in the key: TSD and Partners TSA ids overlap (2026-12-01).
+        return 'tsa_daily_target.' . (DataSet::isPartners() ? 'partners.' : '') . "{$tsa->id}." . today()->toDateString();
     }
 
     /** for(), cached CACHE_SECONDS — the bubble's page-load/poll read. A
@@ -57,7 +58,7 @@ class TsaDailyTarget
      *  CACHE_SECONDS, one key for all admins. null when nobody has a target. */
     public static function cachedTeamTotal(): ?array
     {
-        $key = 'tsa_daily_target.team.' . today()->toDateString();
+        $key = 'tsa_daily_target.team.' . (DataSet::isPartners() ? 'partners.' : '') . today()->toDateString();
         $value = Cache::remember($key, self::CACHE_SECONDS, fn () => self::teamTotal() ?? ['none' => true]);
 
         return isset($value['none']) ? null : $value;
@@ -71,7 +72,11 @@ class TsaDailyTarget
         $rows = [];
         $noTarget = [];
 
-        $tsas = TsaShift::with('restDays')->where('active', true)->orderBy('sort_order')->get();
+        $tsas = TsaShift::with('restDays')->where('active', true)
+            // Partners: only TSAs of a real partner (the partners database
+            // can still hold TSD's seed rows before its first sync).
+            ->when(DataSet::isPartners(), fn ($q) => $q->whereIn('team', collect(config('teams', []))->pluck('order_team'))->orderBy('team'))
+            ->orderBy('sort_order')->get();
         foreach ($tsas as $tsa) {
             if ($tsa->isOffOn($date)) {
                 continue;
@@ -84,7 +89,8 @@ class TsaDailyTarget
                 $noTarget[] = $name;
                 continue;
             }
-            $rows[] = ['name' => $name, 'achieved' => $one['achieved'], 'target' => $one['target'], 'hit' => $one['hit']];
+            // group: the partner's name on Partners (card groups its list by it).
+            $rows[] = ['name' => $name, 'group' => DataSet::isPartners() ? $tsa->team : null, 'achieved' => $one['achieved'], 'target' => $one['target'], 'hit' => $one['hit']];
             $target    += $one['target'];
             $confirmed += $one['confirmed'];
             $pending   += $one['pending'];
@@ -154,7 +160,11 @@ class TsaDailyTarget
         // Fallback (2026-12-01, "it is not included the all tsa"): when her
         // own shift has no Daily Target this month, or her team maps to no
         // shift, use the first shift that has one, so no TSA drops out of
-        // the team total or loses her bubble.
+        // the team total or loses her bubble. TSD only: on Partners each
+        // partner has its own target, never another partner's.
+        if (DataSet::isPartners()) {
+            return $own;
+        }
         foreach (ProjectionColumn::shiftKeys() as $key) {
             $other = $key === $shiftKey ? null : self::targetForShiftKey($key, $date);
             if ($other !== null && $other > 0) {
