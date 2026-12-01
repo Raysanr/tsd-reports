@@ -143,8 +143,23 @@ class TsaDailyTarget
     public static function targetFor(TsaShift $tsa, Carbon $date): ?float
     {
         $shiftKey = self::shiftKeyFor($tsa);
+        $own = $shiftKey === null ? null : self::targetForShiftKey($shiftKey, $date);
+        if ($own !== null && $own > 0) {
+            return $own;
+        }
 
-        return $shiftKey === null ? null : self::targetForShiftKey($shiftKey, $date);
+        // Fallback (2026-12-01, "it is not included the all tsa"): when her
+        // own shift has no Daily Target this month, or her team maps to no
+        // shift, use the first shift that has one, so no TSA drops out of
+        // the team total or loses her bubble.
+        foreach (ProjectionColumn::shiftKeys() as $key) {
+            $other = $key === $shiftKey ? null : self::targetForShiftKey($key, $date);
+            if ($other !== null && $other > 0) {
+                return $other;
+            }
+        }
+
+        return $own;
     }
 
     /** Gross Sales of $shiftKey's "Individual TSA: Daily Target" column for

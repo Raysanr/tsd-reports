@@ -251,7 +251,7 @@ html.dark .dt-warn{color:#fbbf24}
         const missing = t.no_target || [];
         $('dt-warn').hidden = !missing.length;
         $('dt-warn').textContent = missing.length
-            ? `Not counted (no Daily Target for their shift in Projections): ${missing.join(', ')}`
+            ? `Not counted (no Daily Target for this month in Projections): ${missing.join(', ')}`
             : '';
     }
 
