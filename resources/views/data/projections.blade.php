@@ -416,7 +416,14 @@
         if (status) status.textContent = 'Saving…';
 
         const field = input.dataset.field;
-        const typed = input.dataset.money === '1' ? parseMoney(input.value) : input.value;
+        // Every numeric field arrives comma-formatted from the server
+        // (e.g. Number of Leads "2,500.00"), so strip commas for all of
+        // them, not only data-money ones — a raw "2,500.00" failed the
+        // server's numeric check with a 422 (2026-12-01). Only the card
+        // label is free text.
+        // An emptied box still sends '' (clears a nullable override).
+        const typed = (field === 'label' || input.value.trim() === '') ? input.value : parseMoney(input.value);
+        if (field !== 'label' && Number.isNaN(typed)) { if (status) status.textContent = 'Failed'; return; }
 
         // Gross Sales and # of Orders are two views of the SAME stored
         // field (orders_override — explicit request, 2026-09-23: "the
