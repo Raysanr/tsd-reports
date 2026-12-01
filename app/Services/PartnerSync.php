@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\TsaShift;
 use App\Support\DataSet;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -71,6 +72,7 @@ class PartnerSync
         $columns = Schema::getColumnListing('orders');
         $count = 0;
         $start = PartnerFeed::start($slug);
+        $tsaByTag = $this->tsaKeysByTag($team);
 
         for ($page = 0; $page < self::MAX_ORDER_PAGES; $page++) {
             $rows = $this->feed->rows($slug, 'orders', array_filter([
@@ -80,12 +82,15 @@ class PartnerSync
                 break;
             }
 
-            $records = array_map(function (array $r) use ($slug, $team, $columns) {
+            $records = array_map(function (array $r) use ($slug, $team, $columns, $tsaByTag) {
                 $record = array_intersect_key($r, array_flip($columns));
                 unset($record['id']);
                 $record['pancake_order_id'] = "{$slug}:{$r['pancake_order_id']}";
                 $record['team'] = $team;
                 $record['tsa_name'] = $r['tsa_name'] === null || $r['tsa_name'] === '' ? $r['tsa_name'] : self::tsaKey($team, $r['tsa_name']);
+                if ($record['tsa_name'] === null || $record['tsa_name'] === '') {
+                    $record['tsa_name'] = self::tsaFromTags($r['raw_tags'] ?? null, $tsaByTag) ?? $record['tsa_name'];
+                }
 
                 return $record;
             }, $rows);
@@ -108,6 +113,16 @@ class PartnerSync
             }
         }
 
+        // Orders already copied with no TSA get one from their tags too.
+        if ($tsaByTag !== []) {
+            DB::table('orders')->where('team', $team)->where(fn ($q) => $q->whereNull('tsa_name')->orWhere('tsa_name', ''))
+                ->get(['id', 'raw_tags'])->each(function ($o) use ($tsaByTag) {
+                    if (($key = self::tsaFromTags($o->raw_tags, $tsaByTag)) !== null) {
+                        DB::table('orders')->where('id', $o->id)->update(['tsa_name' => $key]);
+                    }
+                });
+        }
+
         // And any already copied before the start date are removed.
         if ($start !== null) {
             DB::table('orders')->where('team', $team)
@@ -115,6 +130,55 @@ class PartnerSync
         }
 
         return $count;
+    }
+
+    /**
+     * A partner app sends an order with no TSA once that TSA is removed from
+     * its roster (2026-12-01: MLC's Julie Francisco, removed that day, lost
+     * her re-synced Nov 29 orders from Summary Sales Report while DSPPR kept
+     * them). The order still carries her "JULIE - TSA" tag, so map it back
+     * through each TSA's tag keywords, removed TSAs included.
+     *
+     * @return array<string, string> upper-cased tag / keyword => tsa_key
+     */
+    private function tsaKeysByTag(string $team): array
+    {
+        $map = [];
+        foreach (TsaShift::withTrashed()->where('team', $team)->get(['tsa_key', 'tag_keywords']) as $tsa) {
+            foreach (explode(',', (string) $tsa->tag_keywords) as $keyword) {
+                $keyword = self::normalizeTag($keyword);
+                if ($keyword !== '') {
+                    $map[$keyword] ??= $tsa->tsa_key;
+                }
+            }
+        }
+
+        return $map;
+    }
+
+    /** Only "<NAME> - TSA" tags count, matched on the full tag or the name. */
+    private static function tsaFromTags($rawTags, array $tsaByTag): ?string
+    {
+        $tags = is_string($rawTags) ? (json_decode($rawTags, true) ?: []) : (array) $rawTags;
+        foreach ($tags as $tag) {
+            $tag = self::normalizeTag((string) $tag);
+            if (!preg_match('/^(.+?) ?- ?TSA$/', $tag, $m)) {
+                continue;
+            }
+            if (isset($tsaByTag[$tag])) {
+                return $tsaByTag[$tag];
+            }
+            if (isset($tsaByTag[$m[1]])) {
+                return $tsaByTag[$m[1]];
+            }
+        }
+
+        return null;
+    }
+
+    private static function normalizeTag(string $tag): string
+    {
+        return strtoupper(trim(preg_replace('/\s+/', ' ', $tag)));
     }
 
     /**

@@ -324,6 +324,44 @@ class PartnersDataManagementTest extends TestCase
         });
     }
 
+    /** A partner app sends a removed TSA's re-synced orders with no TSA
+     *  (MLC's Julie, removed 2026-12-01 when she moved to M&K). Her
+     *  "JULIE - TSA" tag maps them back to her, new and already-copied
+     *  orders alike, and only within that partner. */
+    public function test_an_order_with_no_tsa_gets_it_from_its_tsa_tag(): void
+    {
+        DataSet::onPartners(function () {
+            TsaShift::create(['tsa_key' => 'M&K:Julie', 'display_name' => 'Julie', 'team' => 'M&K', 'tag_keywords' => 'JULIE', 'active' => true]);
+            \App\Models\Order::create([
+                'pancake_order_id' => 'mlc:old', 'team' => 'MLC', 'tsa_name' => null, 'product' => 'CLEAR SIGHT',
+                'is_upsell' => true, 'amount' => 500, 'status_code' => 2, 'raw_tags' => ['JULIE - TSA', 'CLEARSIGHT'], 'pancake_created_at' => '2026-11-29 00:28:00',
+            ]);
+        });
+        $order = fn (int $id, array $tags) => [
+            'id' => $id, 'pancake_order_id' => (string) (68500 + $id), 'team' => 'Opening', 'tsa_name' => null, 'product' => 'CLEAR SIGHT',
+            'is_upsell' => 1, 'amount' => 1000, 'status_code' => 2, 'raw_tags' => json_encode($tags),
+            'pancake_created_at' => '2026-11-29 10:00:00', 'synced_at' => '2026-12-01 17:08:00', 'created_at' => '2026-11-29 10:05:00', 'updated_at' => "2026-12-01 17:08:0{$id}",
+        ];
+        Http::fake([
+            'mlc-leads*/api/tsd-feed/products' => Http::response(['rows' => []]),
+            // MLC still sends Julie, removed, with her last day Nov 30.
+            'mlc-leads*/api/tsd-feed/tsas' => Http::response(['rows' => [
+                ['id' => 4, 'tsa_key' => 'Julie', 'display_name' => 'Julie Francisco', 'team' => 'Opening', 'tag_keywords' => 'JULIE,JULIE - TSA', 'active' => 1, 'last_day' => '2026-11-30', 'sort_order' => 1, 'created_at' => '2026-10-01 00:00:00', 'updated_at' => '2026-12-01 05:53:47', 'deleted_at' => '2026-12-01 05:53:47'],
+            ]]),
+            'mlc-leads*/api/tsd-feed/orders*' => Http::sequence()->push(['rows' => [$order(1, ['julie - tsa ', 'UPSELL - TSD CLEARSIGHT SET']), $order(2, ['CLEARSIGHT'])]])->whenEmpty(Http::response(['rows' => []])),
+            'mlc-leads*/api/tsd-feed/product-costs*' => Http::response(['rows' => []]),
+        ]);
+
+        app(PartnerSync::class)->sync('mlc');
+
+        DataSet::onPartners(function () {
+            $names = \App\Models\Order::where('team', 'MLC')->pluck('tsa_name', 'pancake_order_id')->all();
+            $this->assertSame('MLC:Julie', $names['mlc:68501']);   // new, from its tag (any case/spacing)
+            $this->assertSame('MLC:Julie', $names['mlc:old']);     // already copied, fixed on sync
+            $this->assertNull($names['mlc:68502']);               // no TSA tag: left alone
+        });
+    }
+
     /** Explicit request, 2026-11-04: no Fulfillment Fee anywhere in Partners. */
     public function test_partners_have_no_fulfillment_fee(): void
     {
