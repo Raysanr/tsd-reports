@@ -27,11 +27,12 @@ if (root && !window.__dailyTargetBubble) {
     document.head.insertAdjacentHTML('beforeend', `<style id="dt-style">
 #dt{--dt-bg:rgba(255,255,255,.82);--dt-fg:#0f172a;--dt-muted:#64748b;--dt-line:rgba(15,23,42,.08);--dt-track:#e2e8f0;
     --dt-a1:#f59e0b;--dt-a2:#f97316;--dt-g1:#10b981;--dt-g2:#14b8a6;
-    position:fixed;z-index:65;top:var(--dt-y,62vh);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    position:fixed;z-index:65;left:0;top:0;transform:translate3d(var(--dt-x,calc(100vw - 104px)),var(--dt-y,62vh),0);will-change:transform;
+    transition:transform .5s cubic-bezier(.22,1.25,.36,1);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
     font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;touch-action:none}
 html.dark #dt{--dt-bg:rgba(15,23,42,.82);--dt-fg:#f1f5f9;--dt-muted:#94a3b8;--dt-line:rgba(255,255,255,.08);--dt-track:#334155}
-#dt[data-side=right]{right:16px}#dt[data-side=left]{left:16px}
-#dt.dt-dragging{transition:none!important;cursor:grabbing}
+#dt.dt-dragging,#dt.dt-still{transition:none!important}
+#dt.dt-dragging #dt-btn{cursor:grabbing;transform:scale(1.08);box-shadow:0 0 0 1px var(--dt-line),0 18px 40px -10px rgba(15,23,42,.45)}
 #dt-btn{all:unset;box-sizing:border-box;position:relative;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
     background:var(--dt-bg);backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
     box-shadow:0 0 0 1px var(--dt-line),0 10px 30px -8px rgba(15,23,42,.35),0 2px 6px rgba(15,23,42,.08);
@@ -117,43 +118,67 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
     let updatedAt = null;
 
     // ── Position: side + vertical %, draggable, remembered ─────────────────
-    function applyPos(pos) {
-        el.dataset.side = pos.side === 'left' ? 'left' : 'right';
-        const y = Math.min(Math.max(pos.y ?? 62, 8), 88);
-        el.style.setProperty('--dt-y', `calc(${y}vh - 44px)`);
+    // Follows the pointer freely while dragged (transform only, one write
+    // per frame), then glides to the nearest side on release.
+    const SIZE = 88, EDGE = 16;
+    const vw = () => document.documentElement.clientWidth;
+    const vh = () => window.innerHeight;
+    const clampY = (y) => Math.min(Math.max(y, 8), vh() - SIZE - 8);
+    function place(x, y) {
+        el.style.setProperty('--dt-x', `${x}px`);
+        el.style.setProperty('--dt-y', `${y}px`);
+    }
+    function applyPos(p) {
+        el.dataset.side = p.side === 'left' ? 'left' : 'right';
+        const yPct = Math.min(Math.max(p.y ?? 62, 0), 100);
+        place(el.dataset.side === 'left' ? EDGE : vw() - SIZE - EDGE, clampY((yPct / 100) * vh() - SIZE / 2));
     }
     let pos = { side: 'right', y: 62 };
     try { pos = { ...pos, ...JSON.parse(localStorage.getItem(POS_KEY) || '{}') }; } catch (e) { /* default */ }
+    el.classList.add('dt-still');
     applyPos(pos);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('dt-still')));
+    window.addEventListener('resize', () => {
+        el.classList.add('dt-still');
+        applyPos(pos);
+        requestAnimationFrame(() => el.classList.remove('dt-still'));
+    });
 
     let drag = null;
+    let frame = 0;
     btn.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
-        drag = { x: e.clientX, y: e.clientY, moved: false };
+        const r = btn.getBoundingClientRect();
+        drag = { sx: e.clientX, sy: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, x: r.left, y: r.top, moved: false };
         btn.setPointerCapture(e.pointerId);
     });
     btn.addEventListener('pointermove', (e) => {
         if (!drag) return;
-        if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
-        drag.moved = true;
-        el.classList.add('dt-dragging');
-        close();
-        el.dataset.side = e.clientX < window.innerWidth / 2 ? 'left' : 'right';
-        el.style.setProperty('--dt-y', `${Math.min(Math.max(e.clientY - 44, 8), window.innerHeight - 96)}px`);
-    });
-    btn.addEventListener('pointerup', (e) => {
-        if (!drag) return;
-        const moved = drag.moved;
-        drag = null;
-        el.classList.remove('dt-dragging');
-        if (moved) {
-            pos = { side: el.dataset.side, y: Math.round((e.clientY / window.innerHeight) * 100) };
-            applyPos(pos);
-            localStorage.setItem(POS_KEY, JSON.stringify(pos));
-            btn.dataset.justDragged = '1';
-            setTimeout(() => delete btn.dataset.justDragged, 0);
+        if (!drag.moved) {
+            if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5) return;
+            drag.moved = true;
+            el.classList.add('dt-dragging');
+            close();
         }
+        drag.x = Math.min(Math.max(e.clientX - drag.ox, 0), vw() - SIZE);
+        drag.y = clampY(e.clientY - drag.oy);
+        if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (drag) place(drag.x, drag.y); });
     });
+    function endDrag() {
+        if (!drag) return;
+        const d = drag;
+        drag = null;
+        if (frame) { cancelAnimationFrame(frame); frame = 0; }
+        if (!d.moved) return;
+        el.classList.remove('dt-dragging');
+        pos = { side: d.x + SIZE / 2 < vw() / 2 ? 'left' : 'right', y: Math.round(((d.y + SIZE / 2) / vh()) * 100) };
+        applyPos(pos); // glides to the side via the CSS transition
+        localStorage.setItem(POS_KEY, JSON.stringify(pos));
+        btn.dataset.justDragged = '1';
+        setTimeout(() => delete btn.dataset.justDragged, 0);
+    }
+    btn.addEventListener('pointerup', endDrag);
+    btn.addEventListener('pointercancel', endDrag);
 
     // ── Open / close ───────────────────────────────────────────────────────
     function open() { el.dataset.open = ''; btn.setAttribute('aria-expanded', 'true'); tickUpdated(); }
