@@ -226,6 +226,21 @@ class ProjectionController extends Controller
      *  way a single "save everything" submit could if two requests raced.
      *  Recomputes and returns EVERY column's figures, since a shared rate
      *  changing affects all of them at once. */
+    /** First manual Operating Cost edit on a partner card: store every row's
+     *  current ₱ figure for that card/month, so the rows not typed yet stop
+     *  following Gross Sales too (see ProjectionCalculator::operatingAmounts()). */
+    private function freezeOperatingAmounts(string $shiftKey): void
+    {
+        $columns = ProjectionColumn::where('month', $this->currentSessionMonth())->orderBy('sort_order')->get();
+        $lines = ProjectionCalculator::forAllColumns($columns, ProjectionCalculator::allRates())[$shiftKey]['pnl']['operating_lines'] ?? collect();
+        $saved = ProjectionCalculator::operatingAmounts($shiftKey);
+        foreach ($lines as $row => $amount) {
+            if (!array_key_exists($row, $saved)) {
+                Setting::set(ProjectionMonth::rateKey(ProjectionCalculator::operatingAmountKey($shiftKey, $row)), round((float) $amount, 2));
+            }
+        }
+    }
+
     public function updateRates(Request $request)
     {
         ProjectionMonth::set($this->currentSessionMonth());
@@ -238,7 +253,26 @@ class ProjectionController extends Controller
             'value' => ['required', 'numeric'],
             // Tax Allocation only — saved for that one shift (see ProjectionCalculator::shiftTaxRate()).
             'shift' => ['nullable', 'string', 'in:' . implode(',', ProjectionColumn::shiftKeys())],
+            // Partners' Operating Cost rows: value is a ₱ amount for that card.
+            'amount' => ['nullable', 'boolean'],
         ]);
+        $isOpexAmount = DataSet::isPartners() && !empty($data['amount']) && !empty($data['shift'])
+            && array_key_exists($data['key'], ProjectionCalculator::operatingCostRows());
+        if ($isOpexAmount) {
+            $this->freezeOperatingAmounts($data['shift']);
+            $settingKey = ProjectionCalculator::operatingAmountKey($data['shift'], $data['key']);
+            $oldValue = Setting::get(ProjectionMonth::rateKey($settingKey));
+            Setting::set(ProjectionMonth::rateKey($settingKey), (float) $data['value']);
+            ActivityLogger::logFieldUpdate('projection.rate_updated', null, $settingKey, $oldValue, $data['value'], Carbon::createFromFormat('Y-m', ProjectionMonth::current())->format('F Y') . ' rates', fn ($v) => number_format((float) $v, 2));
+            $rates = ProjectionCalculator::allRates();
+            $columns = ProjectionColumn::where('month', $this->currentSessionMonth())->orderBy('sort_order')->get();
+
+            return response()->json([
+                'success'  => true,
+                'rates'    => $rates,
+                'computed' => array_values(ProjectionCalculator::forAllColumns($columns, $rates)),
+            ]);
+        }
         $settingKey = $data['key'] === 'tax_allocation' && !empty($data['shift'])
             ? (DataSet::isPartners()
                 // Partners: value is the typed ₱ amount (see ProjectionCalculator::shiftTaxAmount()).

@@ -314,7 +314,7 @@
         };
         const setPct = (rateKey, val) => {
             const el = card.querySelector(`[data-rate-pct="${rateKey}"]`);
-            if (el) el.textContent = fmtPct(val / p.gross_sales);
+            if (el) el.textContent = fmtPct(p.gross_sales ? val / p.gross_sales : 0);
         };
 
         setValue('[data-orders="1"]', p.orders);
@@ -518,7 +518,8 @@
             }
             fraction = typed / leadsNeeded;
         } else if (input.dataset.amount === '1') {
-            // Partners' Tax Allocation: saved as the typed amount itself.
+            // Partners' Tax Allocation and Operating Costs: saved as the
+            // typed ₱ amount itself, per card (2026-12-01 for Operating).
             fraction = typed;
         } else if (isDollar) {
             // Every rate is shared, but only the 2 BASE shifts (Opening
@@ -550,7 +551,8 @@
         } else {
             fraction = typed / 100;
         }
-        const shift = key === 'tax_allocation' ? input.closest('.pj-card')?.dataset.key : null;
+        const isAmount = input.dataset.amount === '1';
+        const shift = (key === 'tax_allocation' || isAmount) ? input.closest('.pj-card')?.dataset.key : null;
 
         fetch('{{ route('data.projections.update-rates') }}', {
             method: 'PATCH',
@@ -560,7 +562,7 @@
                 'X-CSRF-TOKEN': csrfToken,
             },
             // Tax Allocation is saved per shift, never shared across cards.
-            body: `key=${encodeURIComponent(key)}&value=${encodeURIComponent(fraction)}` + (shift ? `&shift=${encodeURIComponent(shift)}` : ''),
+            body: `key=${encodeURIComponent(key)}&value=${encodeURIComponent(fraction)}` + (shift ? `&shift=${encodeURIComponent(shift)}` : '') + (isAmount && key !== 'tax_allocation' ? '&amount=1' : ''),
         })
             .then((res) => (res.ok ? res.json() : Promise.reject(res)))
             .then((data) => {

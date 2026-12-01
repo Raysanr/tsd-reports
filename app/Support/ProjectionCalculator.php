@@ -439,6 +439,7 @@ class ProjectionCalculator
         $rates['tax_allocation'] = self::shiftTaxRate($shift->key, $rates);
         if (DataSet::isPartners()) {
             $rates['tax_allocation_amount'] = self::shiftTaxAmount($shift->key);
+            $rates['operating_amounts'] = self::operatingAmounts($shift->key);
         }
 
         return self::pnlFromOrders($orders, $grossSales, $rates);
@@ -456,6 +457,32 @@ class ProjectionCalculator
     public static function shiftTaxAmount(string $shiftKey): float
     {
         return (float) (Setting::get(ProjectionMonth::rateKey(self::shiftTaxAmountKey($shiftKey))) ?? 0);
+    }
+
+    /** Partners Data Management only (explicit request, 2026-12-01: "make
+     *  it this like can be manual ... not depend what gross sales") — each
+     *  Operating Cost row is a typed ₱ amount per partner card per month,
+     *  like Tax Allocation above. A row with no amount saved yet still
+     *  shows Gross Sales × its rate; the first edit on a card stores every
+     *  row (see ProjectionController::updateRates()), so from then on none
+     *  of that card's Operating Costs follow Gross Sales. */
+    public static function operatingAmountKey(string $shiftKey, string $rowKey): string
+    {
+        return 'opex_amount.' . $shiftKey . '.' . $rowKey;
+    }
+
+    /** rowKey => saved ₱ amount, only for rows that have one. */
+    public static function operatingAmounts(string $shiftKey): array
+    {
+        $amounts = [];
+        foreach (array_keys(self::operatingCostRows()) as $row) {
+            $stored = Setting::get(ProjectionMonth::rateKey(self::operatingAmountKey($shiftKey, $row)));
+            if ($stored !== null && $stored !== '') {
+                $amounts[$row] = (float) $stored;
+            }
+        }
+
+        return $amounts;
     }
 
     /** Tax Allocation is per shift (explicit request, 2026-11-03: Opening
@@ -552,7 +579,9 @@ class ProjectionCalculator
         $totalSellingCosts = $sellingLines->sum();
 
         $operatingLines = collect(array_keys(self::operatingCostRows()))
-            ->mapWithKeys(fn ($key) => [$key => $grossSales * ($rates[$key] ?? 0)]);
+            ->mapWithKeys(fn ($key) => [$key => array_key_exists($key, $rates['operating_amounts'] ?? [])
+                ? $rates['operating_amounts'][$key]
+                : $grossSales * ($rates[$key] ?? 0)]);
         $totalOperatingCosts = $operatingLines->sum();
 
         // Income Before OPEX — explicit request, 2026-09-28 (real template
