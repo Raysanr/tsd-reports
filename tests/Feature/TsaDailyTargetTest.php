@@ -40,7 +40,10 @@ class TsaDailyTargetTest extends TestCase
         $month = now()->format('Y-m');
         $columns = ProjectionColumn::where('month', $month)->orderBy('sort_order')->get();
 
-        return ProjectionMonth::with($month, fn () => (float) ProjectionCalculator::forAllColumns($columns, ProjectionCalculator::allRates())[$key]['pnl']['gross_sales']);
+        $gross = ProjectionMonth::with($month, fn () => (float) ProjectionCalculator::forAllColumns($columns, ProjectionCalculator::allRates())[$key]['pnl']['gross_sales']);
+
+        // TsaDailyTarget rounds up to the next ₱1,000 (2026-12-01).
+        return ceil(round($gross, 2) / 1000) * 1000;
     }
 
     private function upsellOrder(TsaShift $tsa, string $id, float $amount, array $extra = []): Order
@@ -119,14 +122,17 @@ class TsaDailyTargetTest extends TestCase
         $this->assertSame(100, $t['percent']);
     }
 
-    public function test_bubble_is_on_every_module_for_a_tsa_but_not_for_an_admin(): void
+    /** Admins get the team-total bubble since 2026-12-01 (TsaDailyTarget::teamTotal()). */
+    public function test_bubble_shows_own_target_for_a_tsa_and_team_total_for_an_admin(): void
     {
         $tsa = $this->tsa('SH Naturals');
         $tsaUser = $this->userFor($tsa);
         $admin = User::create(['name' => 'Admin', 'email' => 'admin@test.com', 'password' => bcrypt('x'), 'is_active' => true, 'role' => 'admin']);
 
         $this->actingAs($tsaUser)->get(route('calls.dashboard'))->assertOk()->assertSee('id="dailyTargetRoot"', false);
-        $this->actingAs($admin)->get(route('calls.dashboard'))->assertOk()->assertDontSee('id="dailyTargetRoot"', false);
+        $this->actingAs($admin)->get(route('calls.dashboard'))->assertOk()
+            ->assertSee('id="dailyTargetRoot"', false)
+            ->assertSee(route('calls.tsa-status.team-target'), false);
     }
 
     public function test_an_upsell_refreshes_the_cached_figure_at_once(): void

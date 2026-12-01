@@ -120,6 +120,9 @@ class TsaDailyTarget
         if ($target === null || $target <= 0) {
             return null;
         }
+        // Rounded UP to the next ₱1,000 (explicit request, 2026-12-01:
+        // "roundoff like 14,000" for Projections' ₱13,333.33).
+        $target = ceil(round($target, 2) / 1000) * 1000;
 
         $confirmed = self::confirmedSales($tsa, $date);
         $pending   = self::pendingSales($tsa, $date);
