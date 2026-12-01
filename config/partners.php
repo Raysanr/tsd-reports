@@ -14,6 +14,8 @@ return [
         'peak-co' => ['name' => 'PEAK.CO', 'url' => env('PARTNER_PEAKCO_URL', 'https://peak-co-production.up.railway.app')],
         'mj'      => ['name' => 'M&J',     'url' => env('PARTNER_MJ_URL', 'https://mj-leads-production.up.railway.app')],
         'mlc'     => ['name' => 'MLC',     'url' => env('PARTNER_MLC_URL', 'https://mlc-leads-production.up.railway.app')],
-        'mk'      => ['name' => 'M&K',     'url' => env('PARTNER_MK_URL', 'https://mk-leads-production.up.railway.app')],
+        // start: M&K went live 2026-12-01; its app also holds earlier orders
+        // (copied data), which must not count in Partners Data Management.
+        'mk'      => ['name' => 'M&K',     'url' => env('PARTNER_MK_URL', 'https://mk-leads-production.up.railway.app'), 'start' => env('PARTNER_MK_START', '2026-12-01')],
     ],
 ];

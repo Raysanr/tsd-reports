@@ -17,6 +17,12 @@ class PartnerFeed
         return config('partners.partners');
     }
 
+    /** First day this partner's data counts (Y-m-d), or null for all of it. */
+    public static function start(string $slug): ?string
+    {
+        return self::partners()[$slug]['start'] ?? null;
+    }
+
     public static function name(string $slug): string
     {
         return self::partners()[$slug]['name'];

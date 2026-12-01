@@ -70,6 +70,7 @@ class PartnerSync
         $cursor = json_decode((string) DB::table('settings')->where('key', $cursorKey)->value('value'), true) ?: [];
         $columns = Schema::getColumnListing('orders');
         $count = 0;
+        $start = PartnerFeed::start($slug);
 
         for ($page = 0; $page < self::MAX_ORDER_PAGES; $page++) {
             $rows = $this->feed->rows($slug, 'orders', array_filter([
@@ -88,6 +89,10 @@ class PartnerSync
 
                 return $record;
             }, $rows);
+            // Orders from before the partner went live are skipped (M&K, 2026-12-01).
+            if ($start !== null) {
+                $records = array_values(array_filter($records, fn (array $r) => substr((string) ($r['pancake_inserted_at'] ?? $r['pancake_created_at'] ?? ''), 0, 10) >= $start));
+            }
 
             foreach (array_chunk($records, 200) as $chunk) {
                 DB::table('orders')->upsert($chunk, ['pancake_order_id'], array_values(array_diff(array_keys($chunk[0]), ['pancake_order_id', 'created_at'])));
@@ -101,6 +106,12 @@ class PartnerSync
             if (count($rows) < self::ORDER_PAGE) {
                 break;
             }
+        }
+
+        // And any already copied before the start date are removed.
+        if ($start !== null) {
+            DB::table('orders')->where('team', $team)
+                ->whereRaw('DATE(COALESCE(pancake_inserted_at, pancake_created_at)) < ?', [$start])->delete();
         }
 
         return $count;
@@ -133,6 +144,10 @@ class PartnerSync
             $productId = $products[$row['product_id']] ?? null;
             $tsaId = $row['tsa_id'] === null ? null : ($tsas[$row['tsa_id']] ?? false);
             if ($productId === null || $tsaId === false) {
+                continue;
+            }
+            // Nothing before the partner went live (existing costs there reset to 0 below).
+            if (($start = PartnerFeed::start($slug)) !== null && substr((string) $row['entry_date'], 0, 10) < $start) {
                 continue;
             }
             $wanted[$productId . ':' . ($tsaId ?? '') . ':' . $row['entry_date']] = [$productId, $tsaId, $row['entry_date'], (float) $row['product_cost']];

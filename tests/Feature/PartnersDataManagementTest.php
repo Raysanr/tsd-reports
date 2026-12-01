@@ -292,6 +292,38 @@ class PartnersDataManagementTest extends TestCase
         $this->assertSame('2', $m[1] ?? null);
     }
 
+    /** M&K went live 2026-12-01: its earlier orders (copied data in its app)
+     *  are skipped by the sync, and any already copied are removed. */
+    public function test_mk_orders_before_its_start_date_are_left_out(): void
+    {
+        DataSet::onPartners(fn () => \App\Models\Order::create([
+            'pancake_order_id' => 'mk:old', 'team' => 'M&K', 'tsa_name' => 'M&K:ANA', 'product' => 'AUDICURE',
+            'is_upsell' => true, 'amount' => 700, 'status_code' => 1, 'raw_tags' => [], 'pancake_created_at' => '2026-11-29 10:00:00',
+        ]));
+        $order = fn (int $id, string $date) => [
+            'id' => $id, 'pancake_order_id' => (string) (500 + $id), 'team' => 'Opening', 'tsa_name' => 'ANA', 'product' => 'AUDICURE',
+            'is_upsell' => 1, 'amount' => 700, 'status_code' => 1, 'raw_tags' => json_encode(['UPSELL TSD - AUDICURE']),
+            'pancake_created_at' => "{$date} 10:00:00", 'synced_at' => "{$date} 10:05:00", 'created_at' => "{$date} 10:05:00", 'updated_at' => "{$date} 10:05:0{$id}",
+        ];
+        $productCost = fn (string $date) => ['product_id' => 9, 'tsa_id' => null, 'entry_date' => $date, 'product_cost' => 100];
+        Http::fake([
+            'mk-leads*/api/tsd-feed/products' => Http::response(['rows' => [
+                ['id' => 9, 'display_name' => 'AUDICURE', 'match_keyword' => 'AUDICURE', 'team' => 'Opening', 'sort_order' => 1, 'is_hidden' => 0, 'has_cost_allocation' => 1, 'created_at' => '2026-10-01 00:00:00', 'updated_at' => '2026-10-01 00:00:00', 'deleted_at' => null],
+            ]]),
+            'mk-leads*/api/tsd-feed/tsas' => Http::response(['rows' => []]),
+            'mk-leads*/api/tsd-feed/orders*' => Http::sequence()->push(['rows' => [$order(1, '2026-11-30'), $order(2, '2026-12-01')]])->whenEmpty(Http::response(['rows' => []])),
+            'mk-leads*/api/tsd-feed/product-costs*' => Http::response(['rows' => [$productCost('2026-11-30'), $productCost('2026-12-01')]]),
+        ]);
+        $this->travelTo('2026-12-01 12:00:00');
+
+        app(PartnerSync::class)->sync('mk');
+
+        DataSet::onPartners(function () {
+            $this->assertSame(['mk:502'], \App\Models\Order::where('team', 'M&K')->pluck('pancake_order_id')->all());
+            $this->assertSame(['2026-12-01'], ExpectedIncomeEntry::where('product_cost', '>', 0)->pluck('entry_date')->map(fn ($d) => substr((string) $d, 0, 10))->all());
+        });
+    }
+
     /** Explicit request, 2026-11-04: no Fulfillment Fee anywhere in Partners. */
     public function test_partners_have_no_fulfillment_fee(): void
     {
