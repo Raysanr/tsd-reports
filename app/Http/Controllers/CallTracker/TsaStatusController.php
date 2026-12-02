@@ -183,7 +183,12 @@ class TsaStatusController extends Controller
             ->filter(fn ($r) => $r['hit'] && $r['name'] !== $ownName)
             ->map(fn ($r) => ['name' => $r['name'], 'hit_at' => $r['hit_at'] ?? null])->values();
 
-        return response()->json(['target' => \App\Support\TsaDailyTarget::cachedFor($tsa), 'team_hits' => $teamHits]);
+        return response()->json([
+            'target'    => \App\Support\TsaDailyTarget::cachedFor($tsa),
+            'team_hits' => $teamHits,
+            // Reward choices once she hits the target (2026-12-02); null = none set up.
+            'rewards'   => \App\Support\TargetRewards::forBubble($tsa),
+        ]);
     }
 
     /** Admin version of the Daily Target bubble: the whole team's total

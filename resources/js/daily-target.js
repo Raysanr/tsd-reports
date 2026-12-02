@@ -76,6 +76,24 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
 .dt-legend em{font-style:normal;display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:1px}
 .dt-team{margin-top:12px;padding-top:10px;border-top:1px solid var(--dt-line);display:grid;gap:6px;max-height:180px;overflow:auto}
 .dt-team[hidden],.dt-warn[hidden]{display:none}
+.dt-rw{margin-top:12px;padding-top:12px;border-top:1px solid var(--dt-line)}
+.dt-rw-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;color:var(--dt-fg)}
+.dt-rw-h span{font-size:11.5px;font-weight:600;color:var(--dt-muted)}
+.dt-rw-tease{font-size:12.5px;color:var(--dt-muted);font-weight:600}
+.dt-rw-list{margin-top:8px;display:grid;gap:6px;max-height:210px;overflow:auto}
+.dt-rw-opt{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 12px;border-radius:12px;cursor:pointer;
+    background:var(--dt-track);color:var(--dt-fg);transition:transform .15s,box-shadow .15s,background .15s}
+.dt-rw-opt:hover:not([disabled]){transform:translateY(-1px);box-shadow:0 6px 16px -8px rgba(15,23,42,.35)}
+.dt-rw-opt:focus-visible{box-shadow:0 0 0 3px var(--color-primary,var(--primary,#a78bfa))}
+.dt-rw-opt[data-picked]{background:var(--color-primary-dark,var(--primary-dark,#6d28d9));color:#fff}
+.dt-rw-opt[disabled]{cursor:default;opacity:.5}
+.dt-rw-opt[data-picked][disabled]{opacity:1}
+.dt-rw-txt{flex:1;min-width:0}
+.dt-rw-txt b{display:block;font-size:13.5px;font-weight:700;line-height:1.25}
+.dt-rw-txt small{display:block;font-size:11.5px;opacity:.8;margin-top:1px}
+.dt-rw-side{flex:none;font-size:11px;font-weight:700;opacity:.85}
+.dt-rw-given{margin-top:8px;padding:8px 12px;border-radius:12px;background:rgba(16,185,129,.14);color:#047857;font-size:12.5px;font-weight:700}
+html.dark .dt-rw-given{color:#34d399}
 .dt-group{margin:6px 0 0;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dt-muted)}.dt-group:first-child{margin-top:0}
 .dt-team div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--dt-fg)}
 .dt-team div span:last-child{color:var(--dt-muted)}.dt-team div[data-hit] span:last-child{color:#059669;font-weight:600}
@@ -131,6 +149,7 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
                 <div>Target<b id="dt-lt"></b></div>
             </div>
             <div class="dt-team" id="dt-team" hidden></div>
+            <div class="dt-rw" id="dt-rw" hidden></div>
             <div class="dt-warn" id="dt-warn" hidden></div>
             <div class="dt-foot"><span id="dt-note">Pending = not yet synced from Pancake</span><span id="dt-upd"></span></div>
         </div>
@@ -153,6 +172,7 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
     const $ = (id) => document.getElementById(id);
     const btn = $('dt-btn');
     let state = null;
+    let rewards = null; // admin-set reward choices (2026-12-02), from the own-target response
     let updatedAt = null;
 
     // ── Position: side + vertical %, draggable, remembered ─────────────────
@@ -286,6 +306,7 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
         updatedAt = Date.now();
         tickUpdated();
         try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t, d: new Date().toDateString() })); } catch (e) { /* full */ }
+        renderRewards();
         if ('open' in el.dataset) fitCard(); // content height may have changed
         return checkMilestones(t);
     }
@@ -318,6 +339,59 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
         const s = Math.round((Date.now() - updatedAt) / 1000);
         $('dt-upd').textContent = s < 10 ? 'just now' : s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`;
     }
+
+    // ── Rewards (2026-12-02): pick one after hitting the target ──────────
+    function renderRewards() {
+        const box = $('dt-rw');
+        if (!box) return;
+        const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+        const opts = rewards?.options || [];
+        const claim = rewards?.claim || null;
+        if (TEAM || !rewards || (!opts.length && !claim)) { box.hidden = true; box.innerHTML = ''; return; }
+        box.hidden = false;
+        const hit = !!state?.hit;
+        if (!hit) {
+            box.innerHTML = `<div class="dt-rw-tease">🎁 Hit your target to pick a reward (${opts.length} to choose from)</div>`;
+            return;
+        }
+        const given = !!claim?.given;
+        const head = given ? 'Your reward' : claim ? 'Your reward · tap to change' : '🎁 Pick your reward';
+        box.innerHTML = `<div class="dt-rw-h">${head}${claim && !given ? '<span>until it’s given</span>' : ''}</div>`
+            + (given ? `<div class="dt-rw-given">✓ ${esc(claim.name)}, given. Enjoy!</div>` : `<div class="dt-rw-list">${opts.map((o) => {
+                const picked = claim?.reward_id === o.id;
+                const side = picked ? '✓ Picked' : o.soldOut ? 'Taken' : (o.left !== null ? `${o.left} left` : '');
+                return `<button type="button" class="dt-rw-opt" data-rw="${o.id}"${picked ? ' data-picked' : ''}${o.soldOut && !picked ? ' disabled' : ''}>`
+                    + `<span class="dt-rw-txt"><b>${esc(o.name)}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span>`
+                    + `<span class="dt-rw-side">${side}</span></button>`;
+            }).join('')}</div>`);
+        if ('open' in el.dataset) fitCard();
+    }
+
+    el.addEventListener('click', async (e) => {
+        const opt = e.target.closest('[data-rw]');
+        if (!opt || opt.disabled || !root.dataset.claimUrl) return;
+        opt.disabled = true;
+        try {
+            const res = await fetch(root.dataset.claimUrl, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+                body: JSON.stringify({ reward_id: Number(opt.dataset.rw) }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (res.ok) {
+                rewards = json.rewards;
+                renderRewards();
+                window.showToast?.(`🎁 ${rewards?.claim?.name || 'Reward'} picked! An admin will hand it over.`, 'success');
+            } else {
+                window.showToast?.(json.message || 'Could not pick that reward. Try again.', 'error');
+                refresh();
+            }
+        } catch (err) {
+            window.showToast?.('Could not pick that reward. Try again.', 'error');
+        } finally {
+            opt.disabled = false;
+        }
+    });
 
     // ── Celebrations (2026-12-02: bigger hit moment, milestones, shout-outs) ─
     function pop(added) {
@@ -393,8 +467,10 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
         } else if (level === 100) {
             pop(0);
             confetti();
+            const pick = !TEAM && rewards?.options?.length && !rewards?.claim;
             banner('hit', TEAM ? '🎯 Team target hit!' : `🎯 ${NAME ? `${NAME}, you` : 'You'} hit ${peso(t.target)} today!`,
-                TEAM ? `${peso(t.achieved)} of ${peso(t.target)}` : (t.hit_at ? `Reached at ${t.hit_at}` : 'Target reached'));
+                TEAM ? `${peso(t.achieved)} of ${peso(t.target)}` : pick ? '🎁 Pick your reward in your bubble' : (t.hit_at ? `Reached at ${t.hit_at}` : 'Target reached'));
+            if (pick) setTimeout(() => open(), 900);
         } else if (level === 150) {
             pop(0);
             confetti(true);
@@ -433,6 +509,7 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
             const res = await fetch(ENDPOINT, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
             if (res.ok) {
                 const json = await res.json();
+                if (!TEAM) rewards = json.rewards ?? null;
                 render(json.target);
                 if (!TEAM && Array.isArray(json.team_hits)) announceHits(json.team_hits);
             }

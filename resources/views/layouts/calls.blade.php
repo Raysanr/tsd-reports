@@ -472,6 +472,15 @@
             @endif
         </a>
         @endif
+        @if(auth()->user()?->isAtLeastAdmin())
+        <a href="{{ route('calls.target-rewards') }}"
+           class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-yellow-200 text-sm font-medium cursor-pointer {{ request()->routeIs('calls.target-rewards*') ? 'nav-active' : '' }}">
+            <svg class="w-4.5 h-4.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M2 8h20v4H2zM12 8v13M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5h4Zm0 0s1.5-5 4-5a2.5 2.5 0 0 1 0 5h-4Z"/>
+            </svg>
+            Target Rewards
+        </a>
+        @endif
         @if(\App\Support\NormalUserPages::canSee('calls.tsa-logs'))
         <a href="{{ route('calls.tsa-logs') }}"
            class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-yellow-200 text-sm font-medium cursor-pointer {{ request()->routeIs('calls.tsa-logs') ? 'nav-active' : '' }}">

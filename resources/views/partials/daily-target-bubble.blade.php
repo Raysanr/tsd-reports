@@ -15,6 +15,7 @@
         <div id="dailyTargetRoot" hidden
              data-endpoint="{{ route('calls.tsa-status.own-target') }}"
              data-tsa="{{ auth()->user()->tsa_id }}"
+             data-claim-url="{{ route('calls.target-rewards.claim') }}"
              data-name="{{ \Illuminate\Support\Str::of(auth()->user()->tsa->display_name ?: auth()->user()->name)->before(' ') }}"></div>
         @vite('resources/js/daily-target.js')
     @endif

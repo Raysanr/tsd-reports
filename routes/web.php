@@ -244,6 +244,7 @@ Route::middleware(['auth', 'active', 'last-seen', 'guest-modules', 'normal-pages
         Route::get('/api/own-status', [\App\Http\Controllers\CallTracker\TsaStatusController::class, 'own'])->name('tsa-status.own');
         // Daily Target countdown (2026-11-27)
         Route::get('/api/own-target', [\App\Http\Controllers\CallTracker\TsaStatusController::class, 'ownTarget'])->name('tsa-status.own-target');
+        Route::post('/api/target-reward', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'claim'])->name('target-rewards.claim');
 
         // Opened to a TSA too (explicit follow-up, 2026-09-02: "i want tsa
         // can see access this tabs — dashboard, leads, call log") — Dashboard
@@ -270,6 +271,13 @@ Route::middleware(['auth', 'active', 'last-seen', 'guest-modules', 'normal-pages
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
 
         Route::middleware('role:super_admin,admin')->group(function () {
+            // Target Rewards (2026-12-02): admins set the choices a TSA picks from on hitting the target
+            Route::get('/target-rewards', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'index'])->name('target-rewards');
+            Route::post('/target-rewards', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'store'])->name('target-rewards.store');
+            Route::post('/target-rewards/toggle', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'toggle'])->name('target-rewards.toggle');
+            Route::patch('/target-rewards/{targetReward}', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'update'])->name('target-rewards.update');
+            Route::delete('/target-rewards/{targetReward}', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'destroy'])->name('target-rewards.destroy');
+            Route::post('/target-rewards/claims/{claim}/given', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'markGiven'])->name('target-rewards.given');
             // Daily Target bubble, team total for admins (2026-12-01)
             Route::get('/api/team-target', [\App\Http\Controllers\CallTracker\TsaStatusController::class, 'teamTarget'])->name('tsa-status.team-target');
             Route::get('/tsa-management', [\App\Http\Controllers\CallTracker\TsaManagementController::class, 'index'])->name('tsa-management');
