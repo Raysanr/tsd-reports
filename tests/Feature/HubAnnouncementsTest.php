@@ -20,8 +20,8 @@ class HubAnnouncementsTest extends TestCase
         ])->assertRedirect(route('hub'));
 
         $this->actingAs(User::factory()->normal()->create())->get(route('hub'))->assertOk()
-            ->assertSee('New product launch')->assertSee('Important')->assertDontSee('+ Post announcement');
-        $this->actingAs($admin)->get(route('hub'))->assertSee('+ Post announcement');
+            ->assertSee('New product launch')->assertSee('Important')->assertDontSee('class="ann-add"', false)->assertDontSee('class="ann-remove"', false);
+        $this->actingAs($admin)->get(route('hub'))->assertSee('class="ann-add"', false)->assertSee('class="ann-remove"', false);
     }
 
     public function test_expired_ones_disappear_and_admins_can_remove(): void
