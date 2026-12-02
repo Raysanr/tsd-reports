@@ -142,7 +142,7 @@
     /* Announcements board (2026-11-23) */
     .ann { margin: 0 0 24px; padding: 6px 8px 8px; border-radius: 20px; background: var(--surface); box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 0 0 1px var(--line); }
     .ann-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 8px 6px 12px; }
-    .ann-icon { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--primary); color: #111827; display: inline-flex; align-items: center; justify-content: center; }
+    .ann-icon { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--primary-dark); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; }
     .ann-head h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--ink); }
     .ann-new { font-size: 13px; font-weight: 700; color: var(--primary-dark); }
     html.dark .ann-new { color: var(--primary); }
@@ -162,13 +162,13 @@
     @keyframes ann-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
     @media (prefers-reduced-motion: reduce) { .ann-item.is-unread .ann-dot { animation: none; } }
     .ann-title { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 800; color: var(--ink); }
-    .ann-badge { flex: none; padding: 2px 8px; border-radius: 6px; background: var(--primary); color: #111827; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+    .ann-badge { flex: none; padding: 2px 8px; border-radius: 6px; background: var(--primary-dark); color: #ffffff; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
     .ann-preview { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--muted); }
     .ann-until { flex: none; font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; }
     .ann-chev { flex: none; color: var(--muted); transition: transform .2s; }
-    .ann-item details[open] .ann-chev { transform: rotate(180deg); }
-    .ann-item details[open] .ann-preview { visibility: hidden; }
-    .ann-full { padding: 0 16px 14px 33px; }
+    .ann-item details[open]:not(.is-closing) .ann-chev { transform: rotate(180deg); }
+    .ann-item details[open]:not(.is-closing) .ann-preview { visibility: hidden; }
+    .ann-full { padding: 0 16px 14px 33px; overflow: hidden; }
     .ann-text { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink); white-space: pre-line; }
     .ann-meta { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
     .ann-actions { display: flex; gap: 2px; flex-shrink: 0; padding: 6px 6px 0 0; }
@@ -1233,6 +1233,32 @@
         const label = document.querySelector('[data-ann-new]');
         if (label) { label.hidden = n === 0; label.textContent = n + ' new'; }
     };
+    // Smooth open/close (2026-12-02): animate the full text's height and fade.
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('[data-ann-details]').forEach((d) => {
+        const summary = d.querySelector('summary');
+        const body = d.querySelector('.ann-full');
+        if (!summary || !body || !smooth) return;
+        summary.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (d.dataset.animating) return;
+            d.dataset.animating = '1';
+            const opening = !d.open;
+            if (opening) d.open = true;
+            const h = body.scrollHeight;
+            const anim = body.animate(
+                opening
+                    ? [{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }]
+                    : [{ height: h + 'px', opacity: 1 }, { height: '0px', opacity: 0 }],
+                { duration: 240, easing: 'cubic-bezier(.22,1,.36,1)' }
+            );
+            if (!opening) d.classList.add('is-closing');
+            anim.onfinish = () => {
+                if (!opening) { d.open = false; d.classList.remove('is-closing'); }
+                delete d.dataset.animating;
+            };
+        });
+    });
     document.querySelectorAll('[data-ann-details]').forEach((d) => d.addEventListener('toggle', () => {
         if (!d.open) return;
         const id = d.closest('[data-ann]').dataset.ann;
