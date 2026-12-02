@@ -90,7 +90,7 @@ class TsaDailyTarget
                 continue;
             }
             // group: the partner's name on Partners (card groups its list by it).
-            $rows[] = ['name' => $name, 'group' => DataSet::isPartners() ? $tsa->team : null, 'achieved' => $one['achieved'], 'target' => $one['target'], 'hit' => $one['hit']];
+            $rows[] = ['name' => $name, 'group' => DataSet::isPartners() ? $tsa->team : null, 'achieved' => $one['achieved'], 'target' => $one['target'], 'hit' => $one['hit'], 'hit_at' => $one['hit_at']];
             $target    += $one['target'];
             $confirmed += $one['confirmed'];
             $pending   += $one['pending'];
@@ -133,6 +133,7 @@ class TsaDailyTarget
         $confirmed = self::confirmedSales($tsa, $date);
         $pending   = self::pendingSales($tsa, $date);
         $achieved  = $confirmed + $pending;
+        $hitAt     = $achieved >= $target ? self::markHit($tsa, $date) : null;
 
         return [
             'target'    => round($target, 2),
@@ -143,7 +144,23 @@ class TsaDailyTarget
             'over'      => round(max(0, $achieved - $target), 2),
             'percent'   => (int) min(100, floor($achieved / $target * 100)),
             'hit'       => $achieved >= $target,
+            'hit_at'    => $hitAt,
         ];
+    }
+
+    /** When this TSA first reached today's target ("2:15 PM"), kept for the
+     *  day (2026-12-02: the bubble's "hit her target at 2:15 PM" shout-outs).
+     *  The first calculation that sees the target reached sets it, within the
+     *  30 s figure cache of the real moment. Only for today's figures. */
+    private static function markHit(TsaShift $tsa, Carbon $date): ?string
+    {
+        if (!$date->isSameDay(today())) {
+            return null;
+        }
+        $key = 'tsa_daily_target.hit_at.' . (DataSet::isPartners() ? 'partners.' : '') . "{$tsa->id}." . $date->toDateString();
+        Cache::add($key, now()->format('g:i A'), now()->endOfDay());
+
+        return Cache::get($key);
     }
 
     /** Projections' Gross Sales for "<shift> — Individual TSA: Daily Target"

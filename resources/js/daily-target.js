@@ -19,6 +19,10 @@ if (root && !window.__dailyTargetBubble) {
     const LABEL = root.dataset.label || (TEAM ? "Team target today" : "Today's target");
     const CACHE_KEY = `dailyTarget.v1.${root.dataset.tsa}`;
     const POS_KEY = 'dailyTarget.pos.v1';
+    const NAME = root.dataset.name || '';
+    const DAY = new Date().toDateString();
+    const MS_KEY = `dailyTarget.ms.${root.dataset.tsa}.${DAY}`;     // highest milestone celebrated today
+    const SEEN_KEY = `dailyTarget.seen.${root.dataset.tsa}.${DAY}`; // teammates already shouted out today
     const R = 33;
     const CIRC = 2 * Math.PI * R;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -71,6 +75,7 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
 .dt-legend b{display:block;font-size:16px;font-weight:650;color:var(--dt-fg);letter-spacing:-.01em}
 .dt-legend em{font-style:normal;display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:1px}
 .dt-team{margin-top:12px;padding-top:10px;border-top:1px solid var(--dt-line);display:grid;gap:6px;max-height:180px;overflow:auto}
+.dt-team[hidden],.dt-warn[hidden]{display:none}
 .dt-group{margin:6px 0 0;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dt-muted)}.dt-group:first-child{margin-top:0}
 .dt-team div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--dt-fg)}
 .dt-team div span:last-child{color:var(--dt-muted)}.dt-team div[data-hit] span:last-child{color:#059669;font-weight:600}
@@ -80,6 +85,30 @@ html.dark .dt-warn{color:#fbbf24}
 .dt-float{position:absolute;left:50%;top:-6px;transform:translateX(-50%);padding:3px 9px;border-radius:999px;font-size:15px;font-weight:700;white-space:nowrap;
     color:#fff;background:linear-gradient(135deg,var(--dt-g1),var(--dt-g2));box-shadow:0 6px 16px -4px rgba(16,185,129,.6);pointer-events:none;animation:dt-float 1.6s cubic-bezier(.22,1,.36,1) forwards}
 @keyframes dt-float{0%{opacity:0;transform:translate(-50%,8px) scale(.8)}15%{opacity:1;transform:translate(-50%,0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-34px)}}
+#dt[data-beast] #dt-btn{box-shadow:0 0 0 1px rgba(245,158,11,.45),0 10px 34px -6px rgba(234,179,8,.7)}
+#dt[data-beast] .dt-chip{background:rgba(234,179,8,.18);color:#a16207}
+html.dark #dt[data-beast] .dt-chip{color:#facc15}
+#dt[data-beast] #dt-bc{background:linear-gradient(90deg,#f59e0b,#eab308,#fde047)}
+.dt-team div[data-new]{animation:dt-rowflash 2.4s ease-out}
+@keyframes dt-rowflash{0%,40%{background:rgba(16,185,129,.22)}100%{background:transparent}}
+#dt-banners{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.dt-banner{min-width:260px;max-width:min(560px,92vw);padding:12px 20px;border-radius:16px;text-align:center;box-shadow:0 18px 40px -12px rgba(15,23,42,.4);
+    animation:dt-banner 4.4s cubic-bezier(.22,1,.36,1) forwards}
+.dt-banner b{display:block;font-size:19px;font-weight:800;letter-spacing:-.01em;line-height:1.25}
+.dt-banner span{display:block;margin-top:2px;font-size:13px;font-weight:500;opacity:.9}
+.dt-banner[data-kind=hit]{color:#fff;background:linear-gradient(135deg,#059669,#10b981 55%,#14b8a6)}
+.dt-banner[data-kind=gold]{color:#422006;background:linear-gradient(135deg,#f59e0b,#facc15 55%,#fde68a)}
+.dt-banner[data-kind=nudge]{color:#0f172a;background:rgba(255,255,255,.96);box-shadow:0 0 0 1px rgba(245,158,11,.35),0 18px 40px -12px rgba(15,23,42,.35)}
+.dt-banner[data-kind=nudge] b{font-size:16px}
+.dt-banner[data-kind=team]{color:#065f46;background:#ecfdf5;box-shadow:0 0 0 1px rgba(16,185,129,.35),0 14px 30px -12px rgba(15,23,42,.3);padding:9px 16px}
+.dt-banner[data-kind=team] b{font-size:14px}
+html.dark .dt-banner[data-kind=nudge]{color:#f1f5f9;background:rgba(15,23,42,.96)}
+html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
+@keyframes dt-banner{0%{opacity:0;transform:translateY(-18px) scale(.96)}8%{opacity:1;transform:none}85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
+.dt-conf{position:fixed;top:-14px;z-index:69;width:9px;height:14px;border-radius:2px;pointer-events:none;animation:dt-fall var(--dur) cubic-bezier(.25,.6,.45,1) var(--delay) forwards}
+@keyframes dt-fall{0%{opacity:1;transform:translate3d(0,0,0) rotate(0)}100%{opacity:0;transform:translate3d(var(--drift),105vh,0) rotate(var(--spin))}}
+@media (prefers-reduced-motion: reduce){.dt-banner{animation-name:dt-fade}@keyframes dt-fade{0%,100%{opacity:0}8%,85%{opacity:1}}}
 #dt-btn.dt-pop{animation:dt-pop .6s cubic-bezier(.34,1.56,.64,1)}
 @keyframes dt-pop{40%{transform:scale(1.16)}}
 .dt-spark{position:absolute;left:50%;top:50%;width:7px;height:7px;border-radius:2px;pointer-events:none;animation:dt-spark .9s cubic-bezier(.22,1,.36,1) forwards}
@@ -109,6 +138,7 @@ html.dark .dt-warn{color:#fbbf24}
             <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
                 <defs>
                     <linearGradient id="dt-ga" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#f97316"/></linearGradient>
+                    <linearGradient id="dt-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset=".5" stop-color="#facc15"/><stop offset="1" stop-color="#eab308"/></linearGradient>
                     <linearGradient id="dt-gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#14b8a6"/></linearGradient>
                 </defs>
                 <circle cx="44" cy="44" r="${R}" fill="none" stroke="var(--dt-track)" stroke-width="6"/>
@@ -214,7 +244,7 @@ html.dark .dt-warn{color:#fbbf24}
     // ── Render ─────────────────────────────────────────────────────────────
     function render(t) {
         state = t;
-        if (!t) { el.hidden = true; return; }
+        if (!t) { el.hidden = true; return 0; }
         el.hidden = false;
         if (t.team) renderTeam(t);
         if (t.empty) {
@@ -226,19 +256,21 @@ html.dark .dt-warn{color:#fbbf24}
             $('dt-ring').style.strokeDashoffset = String(CIRC);
             ['dt-lc', 'dt-lp', 'dt-lt'].forEach((id) => { $(id).textContent = '—'; });
             $('dt-note').textContent = '';
-            return;
+            return 0;
         }
         const pct = Math.min(100, t.target > 0 ? (t.achieved / t.target) * 100 : 0);
         const confPct = Math.min(100, t.target > 0 ? (t.confirmed / t.target) * 100 : 0);
         const pendPct = Math.max(0, pct - confPct);
 
         t.hit ? (el.dataset.hit = '') : delete el.dataset.hit;
+        const beast = !TEAM && t.target > 0 && t.achieved >= t.target * 1.5; // 150%: gold "Beast mode"
+        beast ? (el.dataset.beast = '') : delete el.dataset.beast;
         t.pending > 0 ? (el.dataset.pending = '') : delete el.dataset.pending;
 
         $('dt-ring').style.strokeDashoffset = String(CIRC * (1 - pct / 100));
-        $('dt-ring').setAttribute('stroke', t.hit ? 'url(#dt-gg)' : 'url(#dt-ga)');
-        $('dt-pct').innerHTML = t.hit ? '🎯' : `${Math.floor(pct)}<small>%</small>`;
-        $('dt-chip').textContent = t.hit ? (t.over > 0 ? 'Above target' : 'Target hit') : `${Math.floor(pct)}% there`;
+        $('dt-ring').setAttribute('stroke', beast ? 'url(#dt-gold)' : t.hit ? 'url(#dt-gg)' : 'url(#dt-ga)');
+        $('dt-pct').innerHTML = beast ? '🔥' : t.hit ? '🎯' : `${Math.floor(pct)}<small>%</small>`;
+        $('dt-chip').textContent = beast ? '🔥 Beast mode' : t.hit ? (t.over > 0 ? 'Above target' : 'Target hit') : `${Math.floor(pct)}% there`;
         $('dt-big').innerHTML = t.hit
             ? (t.over > 0 ? `+${peso(t.over)}<span>over target</span>` : `${peso(t.target)}<span>reached 🎉</span>`)
             : `${peso(t.remaining)}<span>left to go</span>`;
@@ -255,6 +287,7 @@ html.dark .dt-warn{color:#fbbf24}
         tickUpdated();
         try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t, d: new Date().toDateString() })); } catch (e) { /* full */ }
         if ('open' in el.dataset) fitCard(); // content height may have changed
+        return checkMilestones(t);
     }
 
     function renderTeam(t) {
@@ -268,6 +301,11 @@ html.dark .dt-warn{color:#fbbf24}
             lastGroup = r.group || lastGroup;
             return head + `<div${r.hit ? ' data-hit' : ''}><span>${esc(r.name)}</span><span>${peso(r.achieved)} / ${peso(r.target)}</span></div>`;
         }).join('');
+        // Shout-out for each TSA who hit since this admin last looked (2026-12-02).
+        const fresh = announceHits(rows.filter((r) => r.hit));
+        fresh.forEach((name) => {
+            [...$('dt-team').children].find((d) => d.firstChild?.textContent === name)?.setAttribute('data-new', '');
+        });
         const missing = t.no_target || [];
         $('dt-warn').hidden = !missing.length;
         $('dt-warn').textContent = missing.length
@@ -281,7 +319,8 @@ html.dark .dt-warn{color:#fbbf24}
         $('dt-upd').textContent = s < 10 ? 'just now' : s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`;
     }
 
-    function celebrate(added, crossed) {
+    // ── Celebrations (2026-12-02: bigger hit moment, milestones, shout-outs) ─
+    function pop(added) {
         if (reduceMotion) return;
         btn.classList.remove('dt-pop'); void btn.offsetWidth; btn.classList.add('dt-pop');
         if (added) {
@@ -291,20 +330,96 @@ html.dark .dt-warn{color:#fbbf24}
             btn.appendChild(f);
             setTimeout(() => f.remove(), 1700);
         }
-        if (crossed) {
-            const colors = ['#10b981', '#14b8a6', '#f59e0b', '#f97316', '#6366f1', '#ec4899'];
-            for (let i = 0; i < 16; i++) {
-                const s = document.createElement('span');
-                const a = (Math.PI * 2 * i) / 16;
-                const d = 46 + Math.random() * 26;
-                s.className = 'dt-spark';
-                s.style.background = colors[i % colors.length];
-                s.style.setProperty('--x', `${Math.cos(a) * d}px`);
-                s.style.setProperty('--y', `${Math.sin(a) * d}px`);
-                btn.appendChild(s);
-                setTimeout(() => s.remove(), 1000);
-            }
+    }
+
+    // Banner at the top centre: never blocks clicks, gone after ~4 s.
+    function banner(kind, title, sub = '') {
+        let box = document.getElementById('dt-banners');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'dt-banners';
+            box.setAttribute('role', 'status');
+            box.setAttribute('aria-live', 'polite');
+            document.body.appendChild(box);
         }
+        const b = document.createElement('div');
+        b.className = 'dt-banner';
+        b.dataset.kind = kind;
+        b.innerHTML = '<b></b>' + (sub ? '<span></span>' : '');
+        b.firstChild.textContent = title;
+        if (sub) b.lastChild.textContent = sub;
+        box.appendChild(b);
+        setTimeout(() => b.remove(), 4500);
+    }
+
+    // Confetti falling across the whole screen for ~2.5 s.
+    function confetti(gold = false) {
+        if (reduceMotion) return;
+        const colors = gold
+            ? ['#f59e0b', '#facc15', '#fde047', '#eab308', '#fbbf24', '#ffffff']
+            : ['#10b981', '#14b8a6', '#f59e0b', '#f97316', '#6366f1', '#ec4899', '#facc15'];
+        for (let i = 0; i < 110; i++) {
+            const c = document.createElement('span');
+            c.className = 'dt-conf';
+            c.style.left = `${Math.random() * 100}vw`;
+            c.style.background = colors[i % colors.length];
+            c.style.setProperty('--dur', `${1.6 + Math.random() * 1.4}s`);
+            c.style.setProperty('--delay', `${Math.random() * 0.5}s`);
+            c.style.setProperty('--drift', `${(Math.random() - 0.5) * 220}px`);
+            c.style.setProperty('--spin', `${(Math.random() - 0.5) * 1440}deg`);
+            if (i % 3 === 0) { c.style.width = '7px'; c.style.height = '7px'; c.style.borderRadius = '50%'; }
+            document.body.appendChild(c);
+            setTimeout(() => c.remove(), 3600);
+        }
+    }
+
+    // 50% / 75% nudges, 100% big moment, 150% Beast mode: each once per day,
+    // whether the upsell or a Pancake sync got them there. Admin bubble: the
+    // team's 100% only. Returns the milestone celebrated now, or 0.
+    function checkMilestones(t) {
+        if (!t || t.empty || !(t.target > 0)) return 0;
+        const ratio = (t.achieved / t.target) * 100;
+        const levels = TEAM ? [100] : [150, 100, 75, 50];
+        const level = levels.find((m) => ratio >= m) || 0;
+        let done = 0;
+        try { done = Number(localStorage.getItem(MS_KEY) || 0); } catch (e) { /* private mode */ }
+        if (level <= done) return 0;
+        try { localStorage.setItem(MS_KEY, String(level)); } catch (e) { /* private mode */ }
+
+        if (level === 50) {
+            banner('nudge', 'Halfway there 💪', `${peso(t.remaining)} to go for today's target`);
+        } else if (level === 75) {
+            banner('nudge', 'Almost there! 🔥', `Just ${peso(t.remaining)} to go`);
+        } else if (level === 100) {
+            pop(0);
+            confetti();
+            banner('hit', TEAM ? '🎯 Team target hit!' : `🎯 ${NAME ? `${NAME}, you` : 'You'} hit ${peso(t.target)} today!`,
+                TEAM ? `${peso(t.achieved)} of ${peso(t.target)}` : (t.hit_at ? `Reached at ${t.hit_at}` : 'Target reached'));
+        } else if (level === 150) {
+            pop(0);
+            confetti(true);
+            banner('gold', '🔥 Beast mode!', `150% of today's target: ${peso(t.achieved)} so far`);
+        }
+
+        return level;
+    }
+
+    // Teammates who hit their target: one shout-out each, once per day.
+    // Returns the names announced now.
+    function announceHits(hits) {
+        let seen = [];
+        try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch (e) { /* ignore */ }
+        const fresh = hits.filter((h) => !seen.includes(h.name));
+        if (!fresh.length) return [];
+        try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, ...fresh.map((h) => h.name)])); } catch (e) { /* ignore */ }
+        if (fresh.length === 1) {
+            banner('team', `🎉 ${fresh[0].name} hit the daily target!`, fresh[0].hit_at ? `at ${fresh[0].hit_at}` : '');
+        } else {
+            banner('team', `🎉 ${fresh.length} teammates hit the daily target!`, fresh.map((h) => h.name).join(', '));
+        }
+        if (!reduceMotion) { btn.classList.remove('dt-pop'); void btn.offsetWidth; btn.classList.add('dt-pop'); }
+
+        return fresh.map((h) => h.name);
     }
 
     // ── Data ───────────────────────────────────────────────────────────────
@@ -316,20 +431,22 @@ html.dark .dt-warn{color:#fbbf24}
     async function refresh() {
         try {
             const res = await fetch(ENDPOINT, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-            if (res.ok) render((await res.json()).target);
+            if (res.ok) {
+                const json = await res.json();
+                render(json.target);
+                if (!TEAM && Array.isArray(json.team_hits)) announceHits(json.team_hits);
+            }
         } catch (e) { /* offline — keep the last figure */ }
     }
 
     // Called by calls.js right after a successful upsell, with fresh figures.
     if (!TEAM) window.announceDailyTarget = function (t, added) {
-        const wasHit = state?.hit === true;
-        render(t);
+        const milestone = render(t);
         if (!t) return;
-        const crossed = t.hit && !wasHit;
-        celebrate(added, crossed);
+        pop(added);
         const plus = added ? `+${peso(added)} upsell! ` : '';
-        if (crossed) {
-            window.showToast?.(`🎯 ${plus}You hit today's target of ${peso(t.target)}!`, 'success');
+        if (milestone) {
+            // The milestone banner already says it.
         } else if (t.hit) {
             window.showToast?.(`${plus}${peso(t.over)} over today's target.`, 'success');
         } else {

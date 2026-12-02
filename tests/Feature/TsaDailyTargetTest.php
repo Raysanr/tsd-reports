@@ -122,6 +122,39 @@ class TsaDailyTargetTest extends TestCase
         $this->assertSame(100, $t['percent']);
     }
 
+    /** The first time today's target is reached is kept for the day
+     *  (2026-12-02, "hit her target at 2:15 PM" shout-outs). */
+    public function test_hit_time_is_recorded_once_and_kept(): void
+    {
+        $this->seedProjection();
+        $tsa = $this->tsa('SH Naturals');
+        $this->assertNull(TsaDailyTarget::for($tsa)['hit_at']);
+
+        $this->travelTo(today()->setTime(14, 15));
+        $this->upsellOrder($tsa, 'o-hit', TsaDailyTarget::for($tsa)['target']);
+        $this->assertSame('2:15 PM', TsaDailyTarget::for($tsa)['hit_at']);
+
+        $this->travelTo(today()->setTime(16, 40));
+        $this->upsellOrder($tsa, 'o-more', 500);
+        $this->assertSame('2:15 PM', TsaDailyTarget::for($tsa)['hit_at']);
+    }
+
+    /** A TSA's bubble also gets the teammates who hit today, never herself. */
+    public function test_own_target_lists_teammates_who_hit_today(): void
+    {
+        $this->seedProjection();
+        $me = $this->tsa('SH Naturals');
+        $mate = TsaShift::where('team', 'SH Naturals')->where('id', '!=', $me->id)->firstOrFail();
+        $this->upsellOrder($mate, 'o-mate', TsaDailyTarget::for($mate)['target']);
+        $this->upsellOrder($me, 'o-me', TsaDailyTarget::for($me)['target']);
+
+        $hits = collect($this->actingAs($this->userFor($me))->getJson(route('calls.tsa-status.own-target'))
+            ->assertOk()->json('team_hits'))->pluck('name');
+
+        $this->assertTrue($hits->contains($mate->display_name ?: $mate->tsa_key));
+        $this->assertFalse($hits->contains($me->display_name ?: $me->tsa_key));
+    }
+
     /** Admins get the team-total bubble since 2026-12-01 (TsaDailyTarget::teamTotal()). */
     public function test_bubble_shows_own_target_for_a_tsa_and_team_total_for_an_admin(): void
     {

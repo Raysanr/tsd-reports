@@ -175,7 +175,15 @@ class TsaStatusController extends Controller
             abort(403);
         }
 
-        return response()->json(['target' => \App\Support\TsaDailyTarget::cachedFor($tsa)]);
+        // Teammates who hit their target today, for the bubble's shout-out
+        // toasts (2026-12-02). From the shared, 30 s team cache.
+        $team = \App\Support\TsaDailyTarget::cachedTeamTotal();
+        $ownName = $tsa->display_name ?: $tsa->tsa_key;
+        $teamHits = collect($team['rows'] ?? [])
+            ->filter(fn ($r) => $r['hit'] && $r['name'] !== $ownName)
+            ->map(fn ($r) => ['name' => $r['name'], 'hit_at' => $r['hit_at'] ?? null])->values();
+
+        return response()->json(['target' => \App\Support\TsaDailyTarget::cachedFor($tsa), 'team_hits' => $teamHits]);
     }
 
     /** Admin version of the Daily Target bubble: the whole team's total
