@@ -177,8 +177,15 @@
     .ann-hide:hover { color: var(--ink); background: var(--line); }
     .ann-remove { color: #b91c1c; }
     .ann-remove:hover { background: #fee2e2; }
-    .ann-showall { margin: 6px 0 0 4px; border: 0; background: transparent; padding: 6px 8px; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
-    .ann-showall:hover { color: var(--ink); background: var(--line); }
+    /* Hidden for me (2026-12-02): greyed, sunk to the bottom, eye icon to undo */
+    .ann-item.is-hidden details { opacity: .5; }
+    .ann-item.is-hidden .ann-dot { background: var(--line); animation: none; }
+    .ann-item.is-hidden .ann-badge { background: var(--muted); }
+    .ann-hidden-tag { display: none; flex: none; padding: 2px 8px; border-radius: 6px; background: var(--line); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+    .ann-item.is-hidden .ann-hidden-tag { display: inline-block; }
+    .ann-hide .ann-ico-show, .ann-item.is-hidden .ann-hide .ann-ico-hide { display: none; }
+    .ann-item.is-hidden .ann-hide .ann-ico-show { display: block; }
+    .ann-item.is-hidden .ann-hide { color: var(--ink); }
     @media (max-width: 640px) { .ann-preview { display: none; } .ann-title { max-width: none; flex: 1; } }
     .ann-dialog { width: min(480px, calc(100vw - 32px)); border: 0; border-radius: 20px; padding: 22px; background: var(--surface); color: var(--ink); }
     .ann-dialog::backdrop { background: rgba(15,23,42,.45); }
@@ -627,6 +634,7 @@
                         <span class="ann-title">{{ $a->title }}</span>
                         @if($a->important)<span class="ann-badge">Important</span>@endif
                         <span class="ann-preview">{{ \Illuminate\Support\Str::squish((string) $a->body) }}</span>
+                        <span class="ann-hidden-tag">Hidden</span>
                         @if($a->ends_on)<span class="ann-until">Until {{ $a->ends_on->format('M j') }}</span>@endif
                         <svg class="ann-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                     </summary>
@@ -636,7 +644,7 @@
                     </div>
                 </details>
                 <div class="ann-actions">
-                    <button type="button" class="ann-hide" data-ann-hide="{{ $a->id }}" title="Hide this for me" aria-label="Hide “{{ $a->title }}” for me"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a12.8 12.8 0 0 1-2.6 3.6"/><path d="M6.4 6.4C4.2 7.8 2.7 9.9 2 12c1 2.5 5 7 10 7a9.6 9.6 0 0 0 5.6-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
+                    <button type="button" class="ann-hide" data-ann-hide="{{ $a->id }}" title="Hide this for me" aria-pressed="false" aria-label="Hide “{{ $a->title }}” for me"><svg class="ann-ico-hide" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a12.8 12.8 0 0 1-2.6 3.6"/><path d="M6.4 6.4C4.2 7.8 2.7 9.9 2 12c1 2.5 5 7 10 7a9.6 9.6 0 0 0 5.6-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><svg class="ann-ico-show" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
                     @if($canAnnounce)
                     <form method="POST" action="{{ route('hub.announcements.destroy', $a) }}" onsubmit="return confirm('Remove this announcement for everyone?')">
                         @csrf @method('DELETE')
@@ -647,7 +655,6 @@
             </li>
             @endforeach
         </ul>
-        <button type="button" class="ann-showall" data-ann-showall hidden>Show hidden announcements</button>
         @endif
     </section>
 
@@ -1212,12 +1219,26 @@
     const KEY = 'hub.hiddenAnnouncements';
     const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (_) { return []; } };
     const write = (ids) => { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (_) {} };
+    // Hidden ones stay listed, greyed and moved below the others; the eye
+    // icon shows them again (2026-12-02).
+    const list = document.querySelector('.ann-list');
+    const rows = list ? [...list.querySelectorAll('[data-ann]')] : [];
     const apply = () => {
         const hidden = read();
-        let n = 0;
-        document.querySelectorAll('[data-ann]').forEach((li) => { const h = hidden.includes(li.dataset.ann); li.hidden = h; if (h) n++; });
-        const btn = document.querySelector('[data-ann-showall]');
-        if (btn) { btn.hidden = n === 0; btn.textContent = 'Show ' + n + ' hidden ' + (n === 1 ? 'announcement' : 'announcements'); }
+        const visible = [], hid = [];
+        rows.forEach((li) => {
+            const h = hidden.includes(li.dataset.ann);
+            li.classList.toggle('is-hidden', h);
+            const b = li.querySelector('[data-ann-hide]');
+            const t = li.querySelector('.ann-title')?.textContent || 'this';
+            if (b) {
+                b.setAttribute('aria-pressed', h ? 'true' : 'false');
+                b.title = h ? 'Show this again' : 'Hide this for me';
+                b.setAttribute('aria-label', (h ? 'Show “' : 'Hide “') + t + (h ? '” again' : '” for me'));
+            }
+            (h ? hid : visible).push(li);
+        });
+        [...visible, ...hid].forEach((li) => list.appendChild(li));
     };
     // New-post dot (2026-12-02): pulses until opened, remembered in this browser.
     const READ_KEY = 'hub.readAnnouncements';
@@ -1228,7 +1249,7 @@
         document.querySelectorAll('[data-ann]').forEach((li) => {
             const unread = !seen.includes(li.dataset.ann);
             li.classList.toggle('is-unread', unread);
-            if (unread && !li.hidden) n++;
+            if (unread && !li.classList.contains('is-hidden')) n++;
         });
         const label = document.querySelector('[data-ann-new]');
         if (label) { label.hidden = n === 0; label.textContent = n + ' new'; }
@@ -1268,8 +1289,12 @@
     }));
     document.addEventListener('click', (e) => {
         const hide = e.target.closest('[data-ann-hide]');
-        if (hide) { write([...new Set([...read(), hide.dataset.annHide])]); apply(); }
-        if (e.target.closest('[data-ann-showall]')) { write([]); apply(); }
+        if (hide) {
+            const id = hide.dataset.annHide;
+            const ids = read();
+            write(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+            apply();
+        }
         markUnread();
     });
     apply();
