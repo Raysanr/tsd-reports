@@ -50,10 +50,10 @@ html.dark #dt{--dt-bg:rgba(15,23,42,.82);--dt-fg:#f1f5f9;--dt-muted:#94a3b8;--dt
 #dt-card{position:absolute;top:50%;width:340px;padding:20px 20px 18px;border-radius:20px;color:var(--dt-fg);
     background:var(--dt-bg);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);
     box-shadow:0 0 0 1px var(--dt-line),0 24px 48px -12px rgba(15,23,42,.35);
-    opacity:0;pointer-events:none;transform:translateY(-50%) scale(.92);transition:opacity .18s ease,transform .28s cubic-bezier(.34,1.56,.64,1)}
+    max-height:calc(100vh - 16px);overflow:auto;opacity:0;pointer-events:none;transform:translateY(calc(-50% + var(--dt-shift,0px))) scale(.92);transition:opacity .18s ease,transform .28s cubic-bezier(.34,1.56,.64,1)}
 #dt[data-side=right] #dt-card{right:100px;transform-origin:right center}
 #dt[data-side=left] #dt-card{left:100px;transform-origin:left center}
-#dt[data-open] #dt-card{opacity:1;pointer-events:auto;transform:translateY(-50%) scale(1)}
+#dt[data-open] #dt-card{opacity:1;pointer-events:auto;transform:translateY(calc(-50% + var(--dt-shift,0px))) scale(1)}
 .dt-eyebrow{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dt-muted)}
 .dt-chip{font-size:12.5px;letter-spacing:0;text-transform:none;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,.14);color:#b45309;font-weight:600}
 html.dark .dt-chip{color:#fbbf24}
@@ -149,6 +149,7 @@ html.dark .dt-warn{color:#fbbf24}
     window.addEventListener('resize', () => {
         el.classList.add('dt-still');
         applyPos(pos);
+        if ('open' in el.dataset) fitCard();
         requestAnimationFrame(() => el.classList.remove('dt-still'));
     });
 
@@ -189,7 +190,19 @@ html.dark .dt-warn{color:#fbbf24}
     btn.addEventListener('pointercancel', endDrag);
 
     // ── Open / close ───────────────────────────────────────────────────────
-    function open() { el.dataset.open = ''; btn.setAttribute('aria-expanded', 'true'); tickUpdated(); }
+    // The card opens centred on the bubble; near the top or bottom edge it is
+    // shifted so the whole card stays on screen (2026-12-02).
+    function fitCard() {
+        const card = $('dt-card');
+        const h = card.offsetHeight;
+        const r = btn.getBoundingClientRect();
+        const top = r.top + r.height / 2 - h / 2;
+        let shift = 0;
+        if (top < 8) shift = 8 - top;
+        else if (top + h > window.innerHeight - 8) shift = window.innerHeight - 8 - (top + h);
+        el.style.setProperty('--dt-shift', `${shift}px`);
+    }
+    function open() { fitCard(); el.dataset.open = ''; btn.setAttribute('aria-expanded', 'true'); tickUpdated(); }
     function close() { delete el.dataset.open; btn.setAttribute('aria-expanded', 'false'); }
     btn.addEventListener('click', () => {
         if (btn.dataset.justDragged) return;
@@ -241,6 +254,7 @@ html.dark .dt-warn{color:#fbbf24}
         updatedAt = Date.now();
         tickUpdated();
         try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t, d: new Date().toDateString() })); } catch (e) { /* full */ }
+        if ('open' in el.dataset) fitCard(); // content height may have changed
     }
 
     function renderTeam(t) {
