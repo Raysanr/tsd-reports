@@ -39,6 +39,25 @@ class TargetRewards
             ->when($exceptTsa, fn ($q) => $q->where('tsa_shift_id', '!=', $exceptTsa))->count();
     }
 
+    /** Today's picks for the admin bubble: id, TSA name, reward, time, given. */
+    public static function picksToday(): array
+    {
+        return TargetRewardClaim::with(['reward', 'tsa'])->whereDate('claim_date', today())->get()
+            ->map(fn (TargetRewardClaim $c) => [
+                'id'     => $c->id,
+                'name'   => $c->tsa?->display_name ?: ($c->tsa?->tsa_key ?? 'A TSA'),
+                'reward' => $c->reward?->name ?? 'a reward',
+                'at'     => $c->updated_at->format('g:i A'),
+                'given'  => $c->given_at !== null,
+            ])->values()->all();
+    }
+
+    /** Picks still waiting to be handed over (menu badge). */
+    public static function waitingCount(): int
+    {
+        return TargetRewardClaim::whereNull('given_at')->whereDate('claim_date', '>=', today()->subDays(6))->count();
+    }
+
     /** The bubble's reward block, or null when rewards don't apply to her. */
     public static function forBubble(TsaShift $tsa, ?Carbon $date = null): ?array
     {

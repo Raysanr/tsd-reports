@@ -479,6 +479,13 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M2 8h20v4H2zM12 8v13M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5h4Zm0 0s1.5-5 4-5a2.5 2.5 0 0 1 0 5h-4Z"/>
             </svg>
             Target Rewards
+            {{-- Picks waiting to be handed over (2026-12-02) --}}
+            @php $rewardsWaiting = \App\Support\TargetRewards::waitingCount(); @endphp
+            @if($rewardsWaiting)
+            <span class="ml-auto shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-primary text-ink text-[11px] font-bold flex items-center justify-center"
+                  title="{{ $rewardsWaiting }} reward {{ $rewardsWaiting === 1 ? 'pick' : 'picks' }} waiting to be handed over"
+                  aria-label="{{ $rewardsWaiting }} waiting">{{ $rewardsWaiting }}</span>
+            @endif
         </a>
         @endif
         @if(\App\Support\NormalUserPages::canSee('calls.tsa-logs'))

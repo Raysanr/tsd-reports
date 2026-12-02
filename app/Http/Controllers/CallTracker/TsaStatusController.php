@@ -201,7 +201,11 @@ class TsaStatusController extends Controller
             return response()->json(['target' => \App\Support\DataSet::onPartners(fn () => \App\Support\TsaDailyTarget::cachedTeamTotal())]);
         }
 
-        return response()->json(['target' => \App\Support\TsaDailyTarget::cachedTeamTotal()]);
+        return response()->json([
+            'target'       => \App\Support\TsaDailyTarget::cachedTeamTotal(),
+            // Today's reward picks, for the admin bubble's "🎁 X picked Y" alerts (2026-12-02).
+            'reward_picks' => \App\Support\TargetRewards::picksToday(),
+        ]);
     }
 
     /**

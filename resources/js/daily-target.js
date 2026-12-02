@@ -94,6 +94,25 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
 .dt-rw-side{flex:none;font-size:11px;font-weight:700;opacity:.85}
 .dt-rw-given{margin-top:8px;padding:8px 12px;border-radius:12px;background:rgba(16,185,129,.14);color:#047857;font-size:12.5px;font-weight:700}
 html.dark .dt-rw-given{color:#34d399}
+.dt-gift-wrap{position:relative;display:flex;justify-content:center;padding:6px 0 2px}
+.dt-gift-btn{all:unset;box-sizing:border-box;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 18px 10px;border-radius:18px;cursor:pointer}
+.dt-gift-btn:focus-visible{box-shadow:0 0 0 3px var(--color-primary,var(--primary,#a78bfa))}
+.dt-gift-btn b{font-size:13.5px;font-weight:800;color:var(--dt-fg)}
+.dt-gift-btn small{font-size:11.5px;color:var(--dt-muted);font-weight:600}
+.dt-gift{width:104px;height:104px;overflow:visible;transform-origin:50% 90%;animation:dt-wiggle 2.4s ease-in-out infinite;
+    filter:drop-shadow(0 10px 18px rgba(225,29,72,.35))}
+.dt-gift .dt-glow{transform-origin:50% 55%;animation:dt-glow 2.4s ease-in-out infinite}
+.dt-gift .dt-twinkle{animation:dt-twinkle 1.6s ease-in-out infinite}
+@keyframes dt-twinkle{0%,100%{opacity:.25}50%{opacity:1}}
+.dt-gift-lid{transform-box:fill-box;transform-origin:50% 100%;transition:transform .55s cubic-bezier(.34,1.56,.64,1),opacity .45s ease}
+.dt-gift-btn.is-opening .dt-gift{animation:dt-pop .5s cubic-bezier(.34,1.56,.64,1)}
+.dt-gift-btn.is-opening .dt-gift-lid{transform:translate(10px,-34px) rotate(24deg);opacity:0}
+@keyframes dt-wiggle{0%,58%,100%{transform:rotate(0)}63%{transform:rotate(-9deg)}68%{transform:rotate(8deg)}73%{transform:rotate(-6deg)}78%{transform:rotate(4deg)}83%{transform:rotate(0)}}
+@keyframes dt-glow{0%,100%{opacity:.35;transform:scale(.9)}50%{opacity:.75;transform:scale(1.08)}}
+.dt-rw-list.dt-reveal .dt-rw-opt{animation:dt-rise .45s cubic-bezier(.22,1,.36,1) both}
+.dt-rw-list.dt-reveal .dt-rw-opt:nth-child(2){animation-delay:.06s}.dt-rw-list.dt-reveal .dt-rw-opt:nth-child(3){animation-delay:.12s}.dt-rw-list.dt-reveal .dt-rw-opt:nth-child(n+4){animation-delay:.18s}
+@keyframes dt-rise{from{opacity:0;transform:translateY(16px) scale(.97)}to{transform:none}}
+@media (prefers-reduced-motion: reduce){.dt-gift,.dt-gift .dt-glow,.dt-gift .dt-twinkle{animation:none}.dt-rw-list.dt-reveal .dt-rw-opt{animation:dt-fadein .3s both}@keyframes dt-fadein{from{opacity:0}}}
 .dt-group{margin:6px 0 0;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dt-muted)}.dt-group:first-child{margin-top:0}
 .dt-team div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--dt-fg)}
 .dt-team div span:last-child{color:var(--dt-muted)}.dt-team div[data-hit] span:last-child{color:#059669;font-weight:600}
@@ -173,6 +192,36 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
     const btn = $('dt-btn');
     let state = null;
     let rewards = null; // admin-set reward choices (2026-12-02), from the own-target response
+    const GIFT_KEY = `dailyTarget.gift.${root.dataset.tsa}.${DAY}`; // gift box opened today
+    const giftOpened = () => { try { return localStorage.getItem(GIFT_KEY) === '1'; } catch (e) { return true; } };
+    let revealNext = false;
+    // Bright on purpose (2026-12-02: "make the gift engaging"): red/pink box,
+    // gold ribbon and bow, warm glow, twinkling sparkles. Not the theme colour.
+    const GIFT_SVG = `<svg class="dt-gift" viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+            <linearGradient id="dtgBox" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a7a"/><stop offset="1" stop-color="#e11d48"/></linearGradient>
+            <linearGradient id="dtgLid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a93"/><stop offset="1" stop-color="#f43f5e"/></linearGradient>
+            <linearGradient id="dtgGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset=".55" stop-color="#fbbf24"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
+            <radialGradient id="dtgGlow"><stop offset="0" stop-color="#fbbf24" stop-opacity=".75"/><stop offset=".6" stop-color="#fb7185" stop-opacity=".35"/><stop offset="1" stop-color="#fb7185" stop-opacity="0"/></radialGradient>
+        </defs>
+        <circle class="dt-glow" cx="50" cy="58" r="48" fill="url(#dtgGlow)"></circle>
+        <g class="dt-twinkle"><path d="M12 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fbbf24"/><path d="M88 22l1.5 3.5 3.5 1.5-3.5 1.5L88 32l-1.5-3.5L83 27l3.5-1.5z" fill="#f472b6"/><path d="M90 66l1.2 2.8 2.8 1.2-2.8 1.2L90 74l-1.2-2.8L86 70l2.8-1.2z" fill="#60a5fa"/></g>
+        <rect x="18" y="47" width="64" height="43" rx="7" fill="url(#dtgBox)"></rect>
+        <rect x="18" y="47" width="64" height="9" fill="#9f1239" opacity=".22"></rect>
+        <rect x="44" y="47" width="12" height="43" fill="url(#dtgGold)"></rect>
+        <rect x="24" y="52" width="6" height="30" rx="3" fill="#ffffff" opacity=".22"></rect>
+        <g class="dt-gift-lid">
+            <rect x="13" y="34" width="74" height="16" rx="5" fill="url(#dtgLid)"></rect>
+            <rect x="43" y="34" width="14" height="16" fill="url(#dtgGold)"></rect>
+            <rect x="18" y="37" width="20" height="4" rx="2" fill="#ffffff" opacity=".3"></rect>
+            <path d="M50 34c-4-14-24-18-25-7-.6 7 13 8 25 7Z" fill="url(#dtgGold)"></path>
+            <path d="M50 34c4-14 24-18 25-7 .6 7-13 8-25 7Z" fill="url(#dtgGold)"></path>
+            <path d="M50 34c-3-8-14-12-16-7" fill="none" stroke="#d97706" stroke-width="1.6" stroke-linecap="round" opacity=".6"></path>
+            <path d="M50 34c3-8 14-12 16-7" fill="none" stroke="#d97706" stroke-width="1.6" stroke-linecap="round" opacity=".6"></path>
+            <circle cx="50" cy="34" r="5" fill="#f59e0b"></circle>
+            <circle cx="48.5" cy="32.5" r="1.6" fill="#fef3c7"></circle>
+        </g>
+    </svg>`;
     let updatedAt = null;
 
     // ── Position: side + vertical %, draggable, remembered ─────────────────
@@ -355,6 +404,11 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
             return;
         }
         const given = !!claim?.given;
+        if (!claim && opts.length && !giftOpened()) {
+            box.innerHTML = `<div class="dt-gift-wrap"><button type="button" class="dt-gift-btn" data-gift-open aria-label="Open your reward gift">${GIFT_SVG}<b>Tap to open your reward</b><small>${opts.length} reward${opts.length === 1 ? '' : 's'} inside</small></button></div>`;
+            if ('open' in el.dataset) fitCard();
+            return;
+        }
         const head = given ? 'Your reward' : claim ? 'Your reward · tap to change' : '🎁 Pick your reward';
         box.innerHTML = `<div class="dt-rw-h">${head}${claim && !given ? '<span>until it’s given</span>' : ''}</div>`
             + (given ? `<div class="dt-rw-given">✓ ${esc(claim.name)}, given. Enjoy!</div>` : `<div class="dt-rw-list">${opts.map((o) => {
@@ -364,10 +418,35 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
                     + `<span class="dt-rw-txt"><b>${esc(o.name)}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span>`
                     + `<span class="dt-rw-side">${side}</span></button>`;
             }).join('')}</div>`);
+        if (revealNext) { box.querySelector('.dt-rw-list')?.classList.add('dt-reveal'); revealNext = false; }
         if ('open' in el.dataset) fitCard();
     }
 
+    // Gift box: lid pops off with sparkles, then the choices rise out of it.
+    function openGift(btn) {
+        if (btn.classList.contains('is-opening')) return;
+        btn.classList.add('is-opening');
+        if (!reduceMotion) {
+            const colors = ['#facc15', '#f59e0b', '#10b981', '#ec4899', '#6366f1', '#14b8a6'];
+            for (let i = 0; i < 18; i++) {
+                const sp = document.createElement('span');
+                const a = (Math.PI * 2 * i) / 18;
+                const d = 50 + Math.random() * 30;
+                sp.className = 'dt-spark';
+                sp.style.background = colors[i % colors.length];
+                sp.style.setProperty('--x', `${Math.cos(a) * d}px`);
+                sp.style.setProperty('--y', `${Math.sin(a) * d - 20}px`);
+                btn.parentElement.appendChild(sp);
+                setTimeout(() => sp.remove(), 1000);
+            }
+        }
+        try { localStorage.setItem(GIFT_KEY, '1'); } catch (e) { /* private mode */ }
+        setTimeout(() => { revealNext = true; renderRewards(); }, reduceMotion ? 0 : 560);
+    }
+
     el.addEventListener('click', async (e) => {
+        const gift = e.target.closest('[data-gift-open]');
+        if (gift) { openGift(gift); return; }
         const opt = e.target.closest('[data-rw]');
         if (!opt || opt.disabled || !root.dataset.claimUrl) return;
         opt.disabled = true;
@@ -469,7 +548,7 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
             confetti();
             const pick = !TEAM && rewards?.options?.length && !rewards?.claim;
             banner('hit', TEAM ? '🎯 Team target hit!' : `🎯 ${NAME ? `${NAME}, you` : 'You'} hit ${peso(t.target)} today!`,
-                TEAM ? `${peso(t.achieved)} of ${peso(t.target)}` : pick ? '🎁 Pick your reward in your bubble' : (t.hit_at ? `Reached at ${t.hit_at}` : 'Target reached'));
+                TEAM ? `${peso(t.achieved)} of ${peso(t.target)}` : pick ? '🎁 A gift is waiting in your bubble. Tap it!' : (t.hit_at ? `Reached at ${t.hit_at}` : 'Target reached'));
             if (pick) setTimeout(() => open(), 900);
         } else if (level === 150) {
             pop(0);
@@ -478,6 +557,24 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
         }
 
         return level;
+    }
+
+    // Admins: a TSA picked (or changed) a reward (2026-12-02). One banner per
+    // new pick or change, remembered per browser per day.
+    const PICKS_KEY = `dailyTarget.picks.${root.dataset.tsa}.${DAY}`;
+    function announcePicks(picks) {
+        let seen = {};
+        try { seen = JSON.parse(localStorage.getItem(PICKS_KEY) || '{}'); } catch (e) { /* ignore */ }
+        const fresh = picks.filter((p) => !p.given && seen[p.id] !== p.reward);
+        picks.forEach((p) => { seen[p.id] = p.reward; });
+        try { localStorage.setItem(PICKS_KEY, JSON.stringify(seen)); } catch (e) { /* ignore */ }
+        if (!fresh.length) return;
+        if (fresh.length === 1) {
+            banner('team', `🎁 ${fresh[0].name} picked ${fresh[0].reward}`, `at ${fresh[0].at} · hand it over in Target Rewards`);
+        } else {
+            banner('team', `🎁 ${fresh.length} new reward picks`, fresh.map((p) => `${p.name}: ${p.reward}`).join(' · '));
+        }
+        if (!reduceMotion) { btn.classList.remove('dt-pop'); void btn.offsetWidth; btn.classList.add('dt-pop'); }
     }
 
     // Teammates who hit their target: one shout-out each, once per day.
@@ -512,6 +609,7 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
                 if (!TEAM) rewards = json.rewards ?? null;
                 render(json.target);
                 if (!TEAM && Array.isArray(json.team_hits)) announceHits(json.team_hits);
+                if (TEAM && Array.isArray(json.reward_picks)) announcePicks(json.reward_picks);
             }
         } catch (e) { /* offline — keep the last figure */ }
     }

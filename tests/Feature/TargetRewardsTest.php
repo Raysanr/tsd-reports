@@ -115,4 +115,23 @@ class TargetRewardsTest extends TestCase
         $names = collect($this->actingAs($this->tsaUser($other))->getJson(route('calls.tsa-status.own-target'))->json('rewards.options'))->pluck('name');
         $this->assertFalse($names->contains('SH only'));
     }
+
+    /** Admins see each pick on their bubble and a waiting count in the menu. */
+    public function test_admins_are_told_about_picks(): void
+    {
+        $tsa = TsaShift::where('team', 'SH Naturals')->firstOrFail();
+        $tea = TargetReward::create(['name' => 'Milk tea']);
+        $this->hitTarget($tsa);
+        $this->actingAs($this->tsaUser($tsa))->postJson(route('calls.target-rewards.claim'), ['reward_id' => $tea->id])->assertOk();
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->getJson(route('calls.tsa-status.team-target'))->assertOk()
+            ->assertJsonPath('reward_picks.0.reward', 'Milk tea')
+            ->assertJsonPath('reward_picks.0.name', $tsa->display_name ?: $tsa->tsa_key)
+            ->assertJsonPath('reward_picks.0.given', false);
+        $this->actingAs($admin)->get(route('calls.target-rewards'))->assertSee('1 waiting', false);
+
+        $this->actingAs($admin)->post(route('calls.target-rewards.given', TargetRewardClaim::firstOrFail()));
+        $this->assertSame(0, TargetRewards::waitingCount());
+    }
 }
