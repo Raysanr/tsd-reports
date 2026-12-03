@@ -222,4 +222,39 @@ class TsaDailyTargetTest extends TestCase
         $this->assertStringContainsString('T09:12', $json['shift']['start']);
         $this->assertSame(0, $json['streak']);
     }
+
+    /** 👑 (2026-12-03): the earliest hit on each team is marked first, and
+     *  her own-target response says so. */
+    public function test_first_to_hit_today_is_marked_per_team(): void
+    {
+        $this->seedProjection();
+        $me = $this->tsa('SH Naturals');
+        $mate = TsaShift::where('team', 'SH Naturals')->where('id', '!=', $me->id)->firstOrFail();
+
+        $this->travelTo(today()->setTime(10, 5));
+        $this->upsellOrder($mate, 'o-mate', TsaDailyTarget::for($mate)['target']);
+        TsaDailyTarget::for($mate); // records her hit time
+        $this->travelTo(today()->setTime(11, 30));
+        $this->upsellOrder($me, 'o-me', TsaDailyTarget::for($me)['target']);
+        TsaDailyTarget::for($me);
+
+        $rows = collect(TsaDailyTarget::teamTotal()['rows'])->keyBy('name');
+        $this->assertTrue($rows[$mate->display_name ?: $mate->tsa_key]['first']);
+        $this->assertFalse($rows[$me->display_name ?: $me->tsa_key]['first']);
+
+        $json = $this->actingAs($this->userFor($me))->getJson(route('calls.tsa-status.own-target'))->assertOk()->json();
+        $this->assertFalse($json['first']);
+        $this->assertTrue(collect($json['team_hits'])->firstWhere('name', $mate->display_name ?: $mate->tsa_key)['first']);
+    }
+
+    /** Slow-stretch nudge (2026-12-03): her latest sale today, upsell or order. */
+    public function test_last_sale_is_her_newest_upsell_or_order_today(): void
+    {
+        $tsa = $this->tsa('SH Naturals');
+        $this->assertNull(TsaDailyTarget::lastSaleAt($tsa));
+
+        $this->upsellOrder($tsa, 'o-old', 500, ['pancake_created_at' => today()->setTime(9, 40)]);
+        $this->upsellOrder($tsa, 'o-yday', 500, ['pancake_created_at' => today()->subDay()->setTime(17, 0)]);
+        $this->assertSame('09:40', TsaDailyTarget::lastSaleAt($tsa)->format('H:i'));
+    }
 }

@@ -165,6 +165,7 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
 #dt-streak{position:absolute;top:-4px;left:-6px;padding:2px 6px;border-radius:99px;font-size:11px;font-weight:800;line-height:1.3;
     color:#fff;background:linear-gradient(135deg,#ef4444,#f97316);box-shadow:0 0 0 2px var(--dt-bg),0 4px 10px -3px rgba(239,68,68,.6);display:none}
 #dt[data-streak] #dt-streak{display:block}
+.dt-team div[data-first] span:first-child::before{content:'👑 '}
 @media print{#dt{display:none}}
 </style>`);
 
@@ -220,6 +221,9 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
     let shift = null;      // { start: ISO, hours } — pace line (2026-12-03)
     let streakPast = 0;    // days in a row on target before today (2026-12-03)
     const streakNow = () => streakPast + (state?.hit ? 1 : 0);
+    let firstToday = false; // 👑 first on her team to hit today (2026-12-03)
+    let lastSaleAt = null;  // ISO, her latest sale today — slow-stretch nudge (2026-12-03)
+    let tsaStatus = null;
     let rewards = null; // admin-set reward choices (2026-12-02), from the own-target response
     const GIFT_KEY = `dailyTarget.gift.${root.dataset.tsa}.${DAY}`; // gift box opened today
     const giftOpened = () => { try { return localStorage.getItem(GIFT_KEY) === '1'; } catch (e) { return true; } };
@@ -405,7 +409,7 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
         $('dt-team').innerHTML = rows.map((r) => {
             const head = r.group && r.group !== lastGroup ? `<p class="dt-group">${esc(r.group)}</p>` : '';
             lastGroup = r.group || lastGroup;
-            return head + `<div${r.hit ? ' data-hit' : ''}><span>${esc(r.name)}</span><span>${peso(r.achieved)} / ${peso(r.target)}</span></div>`;
+            return head + `<div${r.hit ? ' data-hit' : ''}${r.first ? ' data-first' : ''}><span>${esc(r.name)}</span><span>${peso(r.achieved)} / ${peso(r.target)}</span></div>`;
         }).join('');
         // Shout-out for each TSA who hit since this admin last looked (2026-12-02).
         const fresh = announceHits(rows.filter((r) => r.hit));
@@ -457,6 +461,7 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
             });
         }
 
+        if (t.hit && firstToday) lines.push({ text: '👑 First on your team to hit today', tone: 'ahead' });
         if (!t.hit && streakPast >= 1) {
             lines.push({ text: streakPast >= 2 ? `🔥 Hit today to keep your ${streakPast}-day streak` : '🔥 Hit today for a 2-day streak' });
         }
@@ -690,13 +695,56 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
         if (!fresh.length) return [];
         try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, ...fresh.map((h) => h.name)])); } catch (e) { /* ignore */ }
         if (fresh.length === 1) {
-            banner('team', `🎉 ${fresh[0].name} hit the daily target!`, fresh[0].hit_at ? `at ${fresh[0].hit_at}` : '');
+            banner('team', fresh[0].first ? `👑 ${fresh[0].name} hit the daily target first today!` : `🎉 ${fresh[0].name} hit the daily target!`, fresh[0].hit_at ? `at ${fresh[0].hit_at}` : '');
         } else {
-            banner('team', `🎉 ${fresh.length} teammates hit the daily target!`, fresh.map((h) => h.name).join(', '));
+            banner('team', `🎉 ${fresh.length} teammates hit the daily target!`, fresh.map((h) => (h.first ? `👑 ${h.name}` : h.name)).join(', '));
         }
         if (!reduceMotion) { btn.classList.remove('dt-pop'); void btn.offsetWidth; btn.classList.add('dt-pop'); }
 
         return fresh.map((h) => h.name);
+    }
+
+    // 👑 First on her team to hit today: one banner, once per day (2026-12-03).
+    const CROWN_KEY = `dailyTarget.crown.${root.dataset.tsa}.${DAY}`;
+    function announceCrown() {
+        if (TEAM || !firstToday || away()) return;
+        try { if (localStorage.getItem(CROWN_KEY)) return; localStorage.setItem(CROWN_KEY, '1'); } catch (e) { return; }
+        setTimeout(() => banner('gold', '👑 First to hit today!', 'You beat your whole team to it'), 700);
+        renderPace();
+    }
+
+    // Slow stretch (2026-12-03): no sale for an hour during her shift, while
+    // free to call (not on a call, break, lunch, huddle…) → one gentle
+    // nudge toward the next step. At most once an hour.
+    const NUDGE_KEY = `dailyTarget.nudge.${root.dataset.tsa}.${DAY}`;
+    const NUDGE_OK = ['login', 'ready_to_call', 'call_backs'];
+    function slowNudge() {
+        const t = state;
+        if (TEAM || !t || t.empty || !(t.target > 0) || away()) return;
+        if (tsaStatus && !NUDGE_OK.includes(tsaStatus)) return;
+        const start = shift?.start ? new Date(shift.start).getTime() : NaN;
+        if (!start) return;
+        const now = Date.now();
+        const HOUR = 3600e3;
+        if (now < start + HOUR || now > start + (shift.hours || 9) * HOUR) return;
+        const last = Math.max(start, lastSaleAt ? new Date(lastSaleAt).getTime() : 0);
+        if (now - last < HOUR) return;
+        let prev = 0;
+        try { prev = Number(localStorage.getItem(NUDGE_KEY) || 0); } catch (e) { return; }
+        if (now - prev < HOUR) return;
+
+        const ratio = (t.achieved / t.target) * 100;
+        const step = t.hit
+            ? TIERS.find((x) => x.at > ratio)
+            : [{ at: 50, name: '50%' }, { at: 75, name: '75%' }, { at: 100, name: 'your target' }].find((x) => x.at > ratio);
+        if (!step) return;
+        try { localStorage.setItem(NUDGE_KEY, String(now)); } catch (e) { /* ignore */ }
+        const mins = Math.floor((now - last) / 60e3);
+        const ago = mins >= 120 ? `${Math.floor(mins / 60)} hrs` : '1 hr';
+        const label = t.hit ? `${step.icon} ${step.name}` : step.name;
+        banner('nudge', lastSaleAt ? `Last upsell was ${ago} ago` : 'No upsell yet today',
+            `${peso(t.target * step.at / 100 - t.achieved)} more gets you to ${label} 💪`);
+        pop(0);
     }
 
     // ── Data ───────────────────────────────────────────────────────────────
@@ -718,9 +766,13 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
                     rewards = json.rewards ?? null;
                     shift = json.shift ?? null;
                     streakPast = Number(json.streak || 0);
+                    firstToday = !!json.first;
+                    lastSaleAt = json.last_sale_at ?? null;
+                    tsaStatus = json.status ?? null;
                 }
                 render(json.target);
                 if (!TEAM && Array.isArray(json.team_hits)) announceHits(json.team_hits);
+                if (!TEAM) { announceCrown(); slowNudge(); }
                 if (TEAM && Array.isArray(json.reward_picks)) announcePicks(json.reward_picks);
             }
         } catch (e) { /* offline — keep the last figure */ }
@@ -728,6 +780,7 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
 
     // Called by calls.js right after a successful upsell, with fresh figures.
     if (!TEAM) window.announceDailyTarget = function (t, added) {
+        if (added) lastSaleAt = new Date().toISOString();
         const milestone = render(t);
         if (!t) return;
         pop(added);
@@ -743,7 +796,7 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
 
     const start = () => refresh();
     'requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 2000 }) : setTimeout(start, 300);
-    setInterval(() => { if (!document.hidden) refresh(); tickUpdated(); if (state) renderPace(); }, 60000);
+    setInterval(() => { if (!document.hidden) refresh(); tickUpdated(); if (state) { renderPace(); slowNudge(); } }, 60000);
     // Back from another tab/app: play anything missed, then catch up.
     let backTimer = 0;
     function onBack() {
@@ -751,7 +804,7 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
         clearTimeout(backTimer);
         backTimer = setTimeout(() => {
             if (state) checkMilestones(state);
-            if (!TEAM) announceHits(lastHits);
+            if (!TEAM) { announceHits(lastHits); announceCrown(); }
             else announcePicks(lastPicks);
             if (updatedAt && Date.now() - updatedAt > 60000) refresh();
         }, 400);

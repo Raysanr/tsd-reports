@@ -91,7 +91,7 @@ class TsaDailyTarget
                 continue;
             }
             // group: the partner's name on Partners (card groups its list by it).
-            $rows[] = ['name' => $name, 'group' => DataSet::isPartners() ? $tsa->team : null, 'achieved' => $one['achieved'], 'target' => $one['target'], 'hit' => $one['hit'], 'hit_at' => $one['hit_at']];
+            $rows[] = ['name' => $name, 'group' => DataSet::isPartners() ? $tsa->team : null, 'team' => $tsa->team, 'achieved' => $one['achieved'], 'target' => $one['target'], 'hit' => $one['hit'], 'hit_at' => $one['hit_at'], 'first' => false];
             $target    += $one['target'];
             $confirmed += $one['confirmed'];
             $pending   += $one['pending'];
@@ -99,6 +99,23 @@ class TsaDailyTarget
         }
         if ($count === 0 || $target <= 0) {
             return $noTarget ? ['team' => true, 'empty' => true, 'no_target' => $noTarget] : null;
+        }
+
+        // First to hit today, per team (2026-12-03, 👑): earliest hit_at;
+        // a tie in the same minute goes to the first in roster order.
+        $firstByTeam = [];
+        foreach ($rows as $i => $r) {
+            if (!$r['hit'] || !$r['hit_at']) {
+                continue;
+            }
+            $at = Carbon::createFromFormat('g:i A', $r['hit_at'], config('app.timezone'))->setDateFrom($date);
+            $prev = $firstByTeam[$r['team']] ?? null;
+            if ($prev === null || $at->lt($prev[1])) {
+                $firstByTeam[$r['team']] = [$i, $at];
+            }
+        }
+        foreach ($firstByTeam as [$i]) {
+            $rows[$i]['first'] = true;
         }
 
         $achieved = $confirmed + $pending;
@@ -162,6 +179,20 @@ class TsaDailyTarget
         Cache::add($key, now()->format('g:i A'), now()->endOfDay());
 
         return Cache::get($key);
+    }
+
+    /** Her latest sale today (2026-12-03, slow-stretch nudge): the newest
+     *  in-app upsell or synced order of hers, or null. */
+    public static function lastSaleAt(TsaShift $tsa): ?Carbon
+    {
+        $upsell = LeadActivity::where('type', 'upsell_added')
+            ->whereBetween('created_at', [today(), today()->endOfDay()])
+            ->whereHas('lead', fn ($q) => $q->where('tsa_id', $tsa->id))->max('created_at');
+        $order = Order::whereRaw('DATE(COALESCE(pancake_inserted_at, pancake_created_at)) = ?', [today()->toDateString()])
+            ->where('tsa_name', $tsa->tsa_key)->selectRaw('MAX(COALESCE(pancake_inserted_at, pancake_created_at)) as at')->value('at');
+        $times = array_filter([$upsell, $order]);
+
+        return $times ? collect($times)->map(fn ($t) => Carbon::parse($t))->max() : null;
     }
 
     /** Hours in a TSA's working day, for the bubble's pace line (2026-12-03). */

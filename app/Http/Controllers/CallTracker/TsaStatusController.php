@@ -181,7 +181,9 @@ class TsaStatusController extends Controller
         $ownName = $tsa->display_name ?: $tsa->tsa_key;
         $teamHits = collect($team['rows'] ?? [])
             ->filter(fn ($r) => $r['hit'] && $r['name'] !== $ownName)
-            ->map(fn ($r) => ['name' => $r['name'], 'hit_at' => $r['hit_at'] ?? null])->values();
+            ->map(fn ($r) => ['name' => $r['name'], 'hit_at' => $r['hit_at'] ?? null, 'first' => (bool) ($r['first'] ?? false)])->values();
+        // 👑 first on her team to hit today (2026-12-03).
+        $first = (bool) (collect($team['rows'] ?? [])->firstWhere('name', $ownName)['first'] ?? false);
 
         return response()->json([
             'target'    => \App\Support\TsaDailyTarget::cachedFor($tsa),
@@ -192,6 +194,10 @@ class TsaStatusController extends Controller
             // and days in a row on target before today.
             'shift'     => ['start' => \App\Support\TsaDailyTarget::shiftStartedAt($tsa)?->toIso8601String(), 'hours' => \App\Support\TsaDailyTarget::SHIFT_HOURS],
             'streak'    => \App\Support\TsaDailyTarget::streakBefore($tsa),
+            'first'     => $first,
+            // Slow-stretch nudge (2026-12-03): last sale and current status.
+            'last_sale_at' => \App\Support\TsaDailyTarget::lastSaleAt($tsa)?->toIso8601String(),
+            'status'    => $tsa->status,
         ]);
     }
 
