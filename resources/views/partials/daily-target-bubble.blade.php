@@ -9,13 +9,15 @@
         <div id="dailyTargetRoot" hidden
              data-endpoint="{{ route('calls.tsa-status.team-target', $onPartners ? ['dataset' => 'partners'] : []) }}"
              data-tsa="{{ $onPartners ? 'team-partners' : 'team' }}" data-team="1"
-             data-label="{{ $onPartners ? 'Partners target today' : 'Team target today' }}"></div>
+             data-label="{{ $onPartners ? 'Partners target today' : 'Team target today' }}"
+             @unless($onPartners) data-cheer-url="{{ route('calls.cheers.send') }}" @endunless></div>
         @vite('resources/js/daily-target.js')
     @elseif(auth()->user()->tsa)
         <div id="dailyTargetRoot" hidden
              data-endpoint="{{ route('calls.tsa-status.own-target') }}"
              data-tsa="{{ auth()->user()->tsa_id }}"
              data-claim-url="{{ route('calls.target-rewards.claim') }}"
+             data-cheer-seen-url="{{ route('calls.cheers.seen') }}"
              data-name="{{ \Illuminate\Support\Str::of(auth()->user()->tsa->display_name ?: auth()->user()->name)->before(' ') }}"></div>
         @vite('resources/js/daily-target.js')
     @endif

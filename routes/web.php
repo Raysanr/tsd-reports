@@ -245,6 +245,8 @@ Route::middleware(['auth', 'active', 'last-seen', 'guest-modules', 'normal-pages
         // Daily Target countdown (2026-11-27)
         Route::get('/api/own-target', [\App\Http\Controllers\CallTracker\TsaStatusController::class, 'ownTarget'])->name('tsa-status.own-target');
         Route::post('/api/target-reward', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'claim'])->name('target-rewards.claim');
+        // Admin cheers (2026-12-03): the TSA's bubble marks a cheer seen once it has played
+        Route::post('/api/cheers/seen', [\App\Http\Controllers\CallTracker\TsaCheerController::class, 'seen'])->name('cheers.seen');
 
         // Opened to a TSA too (explicit follow-up, 2026-09-02: "i want tsa
         // can see access this tabs — dashboard, leads, call log") — Dashboard
@@ -280,6 +282,8 @@ Route::middleware(['auth', 'active', 'last-seen', 'guest-modules', 'normal-pages
             Route::post('/target-rewards/claims/{claim}/given', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'markGiven'])->name('target-rewards.given');
             // Daily Target bubble, team total for admins (2026-12-01)
             Route::get('/api/team-target', [\App\Http\Controllers\CallTracker\TsaStatusController::class, 'teamTarget'])->name('tsa-status.team-target');
+            // Admin cheers (2026-12-03): cheer one TSA from the bubble's team card
+            Route::post('/api/cheers', [\App\Http\Controllers\CallTracker\TsaCheerController::class, 'send'])->name('cheers.send');
             Route::get('/tsa-management', [\App\Http\Controllers\CallTracker\TsaManagementController::class, 'index'])->name('tsa-management');
             Route::post('/tsa-management', [\App\Http\Controllers\CallTracker\TsaManagementController::class, 'store'])->name('tsa-management.store');
             Route::get('/tsa-management/pos-users', [\App\Http\Controllers\CallTracker\TsaManagementController::class, 'searchPosUsers'])->name('tsa-management.pos-users');

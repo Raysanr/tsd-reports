@@ -166,6 +166,58 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
     color:#fff;background:linear-gradient(135deg,#ef4444,#f97316);box-shadow:0 0 0 2px var(--dt-bg),0 4px 10px -3px rgba(239,68,68,.6);display:none}
 #dt[data-streak] #dt-streak{display:block}
 .dt-team div[data-first] span:first-child::before{content:'👑 '}
+/* Admin cheers (2026-12-03) */
+.dt-team div{align-items:center}
+.dt-cheer{all:unset;cursor:pointer;flex:none;width:24px;height:24px;margin-left:2px;border-radius:8px;display:grid;place-items:center;font-size:13px;
+    background:rgba(139,92,246,.1);transition:transform .15s,background .15s}
+.dt-cheer:hover{background:rgba(139,92,246,.22);transform:scale(1.1)}
+.dt-cheer:focus-visible{box-shadow:0 0 0 2px #8b5cf6}
+.dt-cheer[disabled]{opacity:.35;cursor:default;transform:none}
+.dt-cheer[data-needs]:not([disabled]){background:linear-gradient(135deg,#8b5cf6,#ec4899);animation:dt-needs 1.8s ease-in-out infinite}
+@keyframes dt-needs{0%,100%{box-shadow:0 0 0 0 rgba(139,92,246,.55)}50%{box-shadow:0 0 0 5px rgba(139,92,246,0)}}
+.dt-team div span:nth-child(2){margin-left:auto}
+.dt-cpick{margin-top:10px;padding:12px;border-radius:14px;background:rgba(139,92,246,.08);box-shadow:inset 0 0 0 1px rgba(139,92,246,.25)}
+.dt-cpick[hidden]{display:none}
+.dt-cpick-h{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;margin-bottom:8px}
+.dt-cpick-h button{all:unset;cursor:pointer;color:var(--dt-muted);font-size:16px;line-height:1;padding:0 4px}
+.dt-cpick-opts{display:grid;gap:6px}
+.dt-cpick-opts button{all:unset;cursor:pointer;padding:8px 10px;border-radius:10px;font-size:13px;background:var(--dt-bg);box-shadow:0 0 0 1px var(--dt-line);transition:transform .12s,box-shadow .12s}
+.dt-cpick-opts button:hover{transform:translateY(-1px);box-shadow:0 0 0 1px #8b5cf6}
+.dt-cpick-own{display:flex;gap:6px;margin-top:8px}
+.dt-cpick-own input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:0;font:inherit;font-size:13px;color:var(--dt-fg);background:var(--dt-bg);box-shadow:0 0 0 1px var(--dt-line);outline:none}
+.dt-cpick-own input:focus{box-shadow:0 0 0 2px #8b5cf6}
+.dt-cpick-own button{all:unset;cursor:pointer;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(135deg,#8b5cf6,#ec4899)}
+/* The TSA's cheer moment: big centred card with rays, bouncing megaphone, sparks */
+#dt-cheer-layer{position:fixed;inset:0;z-index:80;display:grid;place-items:center;pointer-events:none;
+    animation:dt-cl-in .25s ease-out both;
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+#dt-cheer-layer.out{animation:dt-cl-out .35s ease-in forwards}
+@keyframes dt-cl-in{from{opacity:0}}@keyframes dt-cl-out{to{opacity:0}}
+.dt-ch-rays{position:absolute;width:760px;height:760px;border-radius:50%;
+    background:repeating-conic-gradient(from 0deg,rgba(250,204,21,.22) 0 9deg,transparent 9deg 24deg);
+    -webkit-mask:radial-gradient(circle,#000 18%,transparent 62%);mask:radial-gradient(circle,#000 18%,transparent 62%);animation:dt-spin 8s linear infinite}
+@keyframes dt-spin{to{transform:rotate(360deg)}}
+.dt-ch-card{position:relative;pointer-events:none;width:min(500px,92vw);padding:30px 30px 22px;border-radius:28px;text-align:center;color:#0f172a;
+    background:#fff;box-shadow:0 0 0 3px transparent,0 30px 80px -20px rgba(76,29,149,.65);
+    background-image:linear-gradient(#fff,#fff),linear-gradient(135deg,#8b5cf6,#ec4899,#f97316,#facc15);background-origin:border-box;background-clip:padding-box,border-box;border:3px solid transparent;
+    animation:dt-ch-pop .55s cubic-bezier(.34,1.56,.64,1) both}
+#dt-cheer-layer.out .dt-ch-card{animation:dt-ch-off .35s ease-in forwards}
+@keyframes dt-ch-pop{0%{opacity:0;transform:scale(.4) rotate(-6deg)}60%{opacity:1;transform:scale(1.06) rotate(1deg)}100%{transform:none}}
+@keyframes dt-ch-off{to{opacity:0;transform:scale(.85) translateY(20px)}}
+html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f172a),linear-gradient(135deg,#8b5cf6,#ec4899,#f97316,#facc15)}
+.dt-ch-mega{font-size:68px;line-height:1;display:inline-block;transform-origin:30% 70%;animation:dt-mega .9s ease-in-out .3s 2}
+@keyframes dt-mega{0%,100%{transform:rotate(0) scale(1)}25%{transform:rotate(-14deg) scale(1.15)}50%{transform:rotate(8deg) scale(1.05)}75%{transform:rotate(-6deg) scale(1.12)}}
+.dt-ch-from{margin-top:10px;font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#8b5cf6}
+.dt-ch-msg{margin-top:8px;font-size:clamp(24px,4.2vw,34px);font-weight:900;line-height:1.15;letter-spacing:-.02em}
+.dt-ch-msg .g{background:linear-gradient(90deg,#7c3aed,#db2777,#ea580c,#7c3aed);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:dt-shine 3s linear infinite}
+@keyframes dt-shine{to{background-position:300% 0}}
+.dt-ch-list{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:8px;text-align:left;max-height:40vh;overflow:auto}
+.dt-ch-list li{padding:10px 12px;border-radius:12px;background:rgba(139,92,246,.08);font-size:15px;font-weight:700}
+.dt-ch-list small{display:block;font-size:12px;font-weight:600;color:#8b5cf6;margin-bottom:2px}
+.dt-ch-meta{margin-top:8px;font-size:13px;color:#64748b}
+.dt-ch-spark{position:absolute;left:50%;top:22%;width:9px;height:9px;border-radius:2px;pointer-events:none;animation:dt-spark 1.1s cubic-bezier(.22,1,.36,1) forwards}
+@media (prefers-reduced-motion:reduce){#dt-cheer-layer,#dt-cheer-layer *{animation:none!important}}
 @media print{#dt{display:none}}
 </style>`);
 
@@ -184,6 +236,7 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
             </div>
             <div class="dt-pace" id="dt-pace" hidden></div>
             <div class="dt-team" id="dt-team" hidden></div>
+            <div class="dt-cpick" id="dt-cpick" hidden></div>
             <div class="dt-rw" id="dt-rw" hidden></div>
             <div class="dt-warn" id="dt-warn" hidden></div>
             <div class="dt-foot"><span id="dt-note">Pending = not yet synced from Pancake</span><span id="dt-upd"></span></div>
@@ -224,6 +277,13 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
     let firstToday = false; // 👑 first on her team to hit today (2026-12-03)
     let lastSaleAt = null;  // ISO, her latest sale today — slow-stretch nudge (2026-12-03)
     let tsaStatus = null;
+    // Admin cheers (2026-12-03)
+    const CHEER_URL = root.dataset.cheerUrl || '';          // admin: send
+    const CHEER_SEEN_URL = root.dataset.cheerSeenUrl || ''; // TSA: mark played
+    let cheerWait = {};      // admin: tsa id → minutes until next cheer
+    let cheerQueue = [];     // TSA: cheers waiting to play
+    const cheerShown = new Set();
+    let cheerPlaying = false;
     let rewards = null; // admin-set reward choices (2026-12-02), from the own-target response
     const GIFT_KEY = `dailyTarget.gift.${root.dataset.tsa}.${DAY}`; // gift box opened today
     const giftOpened = () => { try { return localStorage.getItem(GIFT_KEY) === '1'; } catch (e) { return true; } };
@@ -409,7 +469,13 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
         $('dt-team').innerHTML = rows.map((r) => {
             const head = r.group && r.group !== lastGroup ? `<p class="dt-group">${esc(r.group)}</p>` : '';
             lastGroup = r.group || lastGroup;
-            return head + `<div${r.hit ? ' data-hit' : ''}${r.first ? ' data-first' : ''}><span>${esc(r.name)}</span><span>${peso(r.achieved)} / ${peso(r.target)}</span></div>`;
+            const wait = cheerWait[r.id];
+            const needs = !r.hit && r.target > 0 && r.achieved / r.target >= 0.75;
+            const cheer = CHEER_URL && r.id
+                ? `<button type="button" class="dt-cheer" data-cheer-id="${r.id}" data-cheer-name="${esc(r.name)}"${needs ? ' data-needs' : ''}${wait ? ' disabled' : ''}`
+                  + ` title="${wait ? `Cheered. Next cheer in ${wait} min` : needs ? `${esc(r.name)} is close. Send a cheer!` : `Cheer ${esc(r.name)}`}" aria-label="Cheer ${esc(r.name)}">📣</button>`
+                : '';
+            return head + `<div${r.hit ? ' data-hit' : ''}${r.first ? ' data-first' : ''}><span>${esc(r.name)}</span><span>${peso(r.achieved)} / ${peso(r.target)}</span>${cheer}</div>`;
         }).join('');
         // Shout-out for each TSA who hit since this admin last looked (2026-12-02).
         const fresh = announceHits(rows.filter((r) => r.hit));
@@ -747,6 +813,129 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
         pop(0);
     }
 
+    // ── Admin cheers (2026-12-03) ─────────────────────────────────────────
+    // Admin side: 📣 on a TSA's row opens one-tap cheers or her own words.
+    const CHEER_PRESETS = (n) => [`🔥 Keep it up, ${n}!`, '💪 You’re close, push!', '🎯 You can hit it today!', '👏 Great job today!'];
+    let cheerFor = null;
+    function openCheerPick(id, name) {
+        cheerFor = { id, name };
+        const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+        const first = name.split(' ')[0];
+        const box = $('dt-cpick');
+        box.innerHTML = `<div class="dt-cpick-h">📣 Cheer ${esc(name)}<button type="button" data-cheer-close aria-label="Close">×</button></div>`
+            + `<div class="dt-cpick-opts">${CHEER_PRESETS(first).map((m) => `<button type="button" data-cheer-msg="${esc(m)}">${esc(m)}</button>`).join('')}</div>`
+            + `<form class="dt-cpick-own" data-cheer-form><input maxlength="80" placeholder="Or write your own…" aria-label="Your cheer"><button type="submit">Send</button></form>`;
+        box.hidden = false;
+        fitCard();
+    }
+    function closeCheerPick() { cheerFor = null; $('dt-cpick').hidden = true; $('dt-cpick').innerHTML = ''; if ('open' in el.dataset) fitCard(); }
+    async function sendCheer(message) {
+        if (!cheerFor || !message.trim()) return;
+        const to = cheerFor;
+        closeCheerPick();
+        try {
+            const res = await fetch(CHEER_URL, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+                body: JSON.stringify({ tsa_id: to.id, message: message.trim() }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (res.ok) {
+                cheerWait[to.id] = 30;
+                if (state?.team) renderTeam(state);
+                window.showToast?.(`📣 Cheer sent to ${to.name}! She’ll see it right away, or when she’s back.`, 'success');
+            } else {
+                window.showToast?.(json.message || 'Could not send the cheer. Try again.', 'error');
+            }
+        } catch (e) {
+            window.showToast?.('Could not send the cheer. Try again.', 'error');
+        }
+    }
+    if (CHEER_URL) {
+        el.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-cheer-id]');
+            if (b && !b.disabled) { openCheerPick(Number(b.dataset.cheerId), b.dataset.cheerName); return; }
+            if (e.target.closest('[data-cheer-close]')) { closeCheerPick(); return; }
+            const m = e.target.closest('[data-cheer-msg]');
+            if (m) sendCheer(m.dataset.cheerMsg);
+        });
+        el.addEventListener('submit', (e) => {
+            if (!e.target.closest('[data-cheer-form]')) return;
+            e.preventDefault();
+            sendCheer(e.target.querySelector('input').value);
+        });
+    }
+
+    // TSA side: a big animated moment, never while she's away — a cheer
+    // waits on the server until it has played here, then is marked seen.
+    function queueCheers(list) {
+        (list || []).forEach((c) => { if (!cheerShown.has(c.id) && !cheerQueue.some((q) => q.id === c.id)) cheerQueue.push(c); });
+        playCheers();
+    }
+    function playCheers() {
+        if (TEAM || cheerPlaying || !cheerQueue.length || away()) return;
+        // More than 3 waiting: one card listing them all; else one at a time.
+        const batch = cheerQueue.length > 3 ? cheerQueue.splice(0) : [cheerQueue.shift()];
+        batch.forEach((c) => cheerShown.add(c.id));
+        cheerPlaying = true;
+        showCheer(batch, () => { cheerPlaying = false; setTimeout(playCheers, 1500); });
+        if (CHEER_SEEN_URL) {
+            fetch(CHEER_SEEN_URL, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+                body: JSON.stringify({ ids: batch.map((c) => c.id) }),
+            }).catch(() => { /* shown anyway; it may play once more on another page */ });
+        }
+    }
+    function showCheer(batch, done) {
+        const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+        const one = batch.length === 1 ? batch[0] : null;
+        // Emoji stay in colour; only the words get the moving gradient.
+        const shine = (m) => String(m).split(/(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/u)
+            .map((part, i) => (i % 2 ? part : part ? `<span class="g">${esc(part)}</span>` : '')).join('');
+        // Pops up and goes on its own (2026-12-03: "no need to tap ... they
+        // are in call"): never takes focus or clicks, the page keeps working.
+        const life = one ? 3 : 4.5;
+        const layer = document.createElement('div');
+        layer.id = 'dt-cheer-layer';
+        layer.setAttribute('role', 'status');
+        layer.setAttribute('aria-live', 'polite');
+        layer.innerHTML = `<div class="dt-ch-rays" aria-hidden="true"></div><div class="dt-ch-card" style="--life:${life}s">`
+            + `<div class="dt-ch-mega" aria-hidden="true">📣</div>`
+            + (one
+                ? `<div class="dt-ch-from">${esc(one.from)} cheered you${NAME ? `, ${esc(NAME)}` : ''}!</div><div class="dt-ch-msg">${shine(one.message)}</div><div class="dt-ch-meta">${esc(one.from)} · ${esc(one.at)}</div>`
+                : `<div class="dt-ch-from">While you were away</div><div class="dt-ch-msg"><span class="g">${batch.length} cheers for you!</span></div>`
+                  + `<ul class="dt-ch-list">${batch.map((c) => `<li><small>${esc(c.from)} · ${esc(c.at)}</small>${esc(c.message)}</li>`).join('')}</ul>`)
+            + `</div>`;
+        document.body.appendChild(layer);
+        const card = layer.querySelector('.dt-ch-card');
+        if (!reduceMotion) {
+            confetti();
+            const colors = ['#8b5cf6', '#ec4899', '#f97316', '#facc15', '#10b981', '#6366f1'];
+            for (let i = 0; i < 24; i++) {
+                const sp = document.createElement('span');
+                const a = (Math.PI * 2 * i) / 24;
+                const d = 90 + Math.random() * 70;
+                sp.className = 'dt-ch-spark';
+                sp.style.background = colors[i % colors.length];
+                sp.style.setProperty('--x', `${Math.cos(a) * d}px`);
+                sp.style.setProperty('--y', `${Math.sin(a) * d}px`);
+                sp.style.animationDelay = '.35s';
+                card.appendChild(sp);
+                setTimeout(() => sp.remove(), 1700);
+            }
+            pop(0);
+        }
+        let closed = false;
+        const close = () => {
+            if (closed) return;
+            closed = true;
+            layer.classList.add('out');
+            setTimeout(() => { layer.remove(); done(); }, reduceMotion ? 0 : 350);
+        };
+        setTimeout(close, life * 1000);
+    }
+
     // ── Data ───────────────────────────────────────────────────────────────
     try {
         const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
@@ -770,9 +959,11 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
                     lastSaleAt = json.last_sale_at ?? null;
                     tsaStatus = json.status ?? null;
                 }
+                if (TEAM) cheerWait = json.cheer_wait && typeof json.cheer_wait === 'object' ? json.cheer_wait : {};
                 render(json.target);
                 if (!TEAM && Array.isArray(json.team_hits)) announceHits(json.team_hits);
-                if (!TEAM) { announceCrown(); slowNudge(); }
+                if (!TEAM) { announceCrown(); slowNudge(); queueCheers(json.cheers); }
+
                 if (TEAM && Array.isArray(json.reward_picks)) announcePicks(json.reward_picks);
             }
         } catch (e) { /* offline — keep the last figure */ }
@@ -804,7 +995,7 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
         clearTimeout(backTimer);
         backTimer = setTimeout(() => {
             if (state) checkMilestones(state);
-            if (!TEAM) { announceHits(lastHits); announceCrown(); }
+            if (!TEAM) { announceHits(lastHits); announceCrown(); playCheers(); }
             else announcePicks(lastPicks);
             if (updatedAt && Date.now() - updatedAt > 60000) refresh();
         }, 400);

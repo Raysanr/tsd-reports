@@ -91,7 +91,7 @@ class TsaDailyTarget
                 continue;
             }
             // group: the partner's name on Partners (card groups its list by it).
-            $rows[] = ['name' => $name, 'group' => DataSet::isPartners() ? $tsa->team : null, 'team' => $tsa->team, 'achieved' => $one['achieved'], 'target' => $one['target'], 'hit' => $one['hit'], 'hit_at' => $one['hit_at'], 'first' => false];
+            $rows[] = ['id' => $tsa->id, 'name' => $name, 'group' => DataSet::isPartners() ? $tsa->team : null, 'team' => $tsa->team, 'achieved' => $one['achieved'], 'target' => $one['target'], 'hit' => $one['hit'], 'hit_at' => $one['hit_at'], 'first' => false];
             $target    += $one['target'];
             $confirmed += $one['confirmed'];
             $pending   += $one['pending'];

@@ -257,4 +257,50 @@ class TsaDailyTargetTest extends TestCase
         $this->upsellOrder($tsa, 'o-yday', 500, ['pancake_created_at' => today()->subDay()->setTime(17, 0)]);
         $this->assertSame('09:40', TsaDailyTarget::lastSaleAt($tsa)->format('H:i'));
     }
+
+    private function admin(): User
+    {
+        return User::create(['name' => 'Ana Reyes', 'email' => 'admin@test.com', 'password' => bcrypt('x'), 'is_active' => true, 'role' => 'admin']);
+    }
+
+    /** Admin cheers (2026-12-03): stored until it plays on her screen, then seen. */
+    public function test_admin_cheer_waits_for_the_tsa_until_marked_seen(): void
+    {
+        $tsa = $this->tsa('SH Naturals');
+        $admin = $this->admin();
+        $this->actingAs($admin)->postJson(route('calls.cheers.send'), ['tsa_id' => $tsa->id, 'message' => '💪 You’re close, push!'])->assertOk();
+
+        $cheers = $this->actingAs($this->userFor($tsa))->getJson(route('calls.tsa-status.own-target'))->assertOk()->json('cheers');
+        $this->assertCount(1, $cheers);
+        $this->assertSame('Ana', $cheers[0]['from']);
+        $this->assertSame('💪 You’re close, push!', $cheers[0]['message']);
+
+        $this->postJson(route('calls.cheers.seen'), ['ids' => [$cheers[0]['id']]])->assertOk();
+        $this->assertSame([], $this->getJson(route('calls.tsa-status.own-target'))->json('cheers'));
+    }
+
+    public function test_admin_can_cheer_the_same_tsa_once_per_30_minutes(): void
+    {
+        $tsa = $this->tsa('SH Naturals');
+        $admin = $this->admin();
+        $send = fn () => $this->actingAs($admin)->postJson(route('calls.cheers.send'), ['tsa_id' => $tsa->id, 'message' => 'Go!']);
+
+        $send()->assertOk();
+        $send()->assertStatus(429);
+        $this->assertArrayHasKey($tsa->id, $this->getJson(route('calls.tsa-status.team-target'))->json('cheer_wait'));
+        $this->travel(31)->minutes();
+        $send()->assertOk();
+    }
+
+    /** Yesterday's unseen cheers don't play today; TSAs can't send cheers. */
+    public function test_cheers_expire_at_end_of_day_and_tsas_cannot_send(): void
+    {
+        $tsa = $this->tsa('SH Naturals');
+        $this->actingAs($this->admin())->postJson(route('calls.cheers.send'), ['tsa_id' => $tsa->id, 'message' => 'Go!'])->assertOk();
+        $this->travel(1)->days();
+
+        $user = $this->userFor($tsa);
+        $this->actingAs($user)->getJson(route('calls.tsa-status.own-target'))->assertOk()->assertJsonPath('cheers', []);
+        $this->actingAs($user)->postJson(route('calls.cheers.send'), ['tsa_id' => $tsa->id, 'message' => 'Go!'])->assertForbidden();
+    }
 }
