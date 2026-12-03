@@ -47,6 +47,8 @@ html.dark #dt{--dt-bg:rgba(15,23,42,.82);--dt-fg:#f1f5f9;--dt-muted:#94a3b8;--dt
 #dt-ring{transition:stroke-dashoffset .9s cubic-bezier(.22,1,.36,1)}
 #dt-pct{font-size:19px;font-weight:700;color:var(--dt-fg);letter-spacing:-.02em;line-height:1}
 #dt-pct small{font-size:12px;font-weight:600;color:var(--dt-muted);margin-left:1px}
+#dt-pct{text-align:center}
+#dt-pct .dt-pi{display:block;font-size:16px;line-height:1;margin:-2px 0 3px}
 #dt[data-hit] #dt-btn{box-shadow:0 0 0 1px rgba(16,185,129,.35),0 10px 30px -8px rgba(16,185,129,.55)}
 #dt-dot{position:absolute;top:5px;right:5px;width:13px;height:13px;border-radius:50%;background:var(--dt-a1);box-shadow:0 0 0 2px var(--dt-bg);display:none}
 #dt[data-pending] #dt-dot{display:block;animation:dt-blink 1.6s ease-in-out infinite}
@@ -447,7 +449,8 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
         const ringPct = !tier ? pct : next ? ((ratio - tier.at) / (next.at - tier.at)) * 100 : 100;
         $('dt-ring').style.strokeDashoffset = String(CIRC * (1 - Math.min(100, Math.max(0, ringPct)) / 100));
         $('dt-ring').setAttribute('stroke', tier ? tier.ring : t.hit ? 'url(#dt-gg)' : 'url(#dt-ga)');
-        $('dt-pct').innerHTML = tier ? `${Math.floor(ratio)}<small>%</small>` : t.hit ? '🎯' : `${Math.floor(pct)}<small>%</small>`;
+        // Past the target: the tier's icon (🎯 → 🔥 → ⚡ → 👑) above the % (2026-12-03).
+        $('dt-pct').innerHTML = tier ? `<span class="dt-pi" aria-hidden="true">${tier.icon}</span>${Math.floor(ratio)}<small>%</small>` : t.hit ? '🎯' : `${Math.floor(pct)}<small>%</small>`;
         $('dt-chip').textContent = tier && tier.at > 100 ? `${tier.icon} ${tier.name}` : t.hit ? (t.over > 0 ? 'Above target' : 'Target hit') : `${Math.floor(pct)}% there`;
         $('dt-big').innerHTML = t.hit
             ? (t.over > 0 ? `+${peso(t.over)}<span>over target</span>` : `${peso(t.target)}<span>reached 🎉</span>`)
