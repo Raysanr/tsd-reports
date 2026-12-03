@@ -178,6 +178,16 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
 .dt-team div span:nth-child(2){margin-left:auto}
 .dt-cpick{margin-top:10px;padding:12px;border-radius:14px;background:rgba(139,92,246,.08);box-shadow:inset 0 0 0 1px rgba(139,92,246,.25)}
 .dt-cpick[hidden]{display:none}
+/* Opens smoothly (2026-12-03): grows open, then the choices slide in one by one */
+.dt-cpick{overflow:hidden;transform-origin:top center;animation:dt-cp-open .32s cubic-bezier(.22,1,.36,1) both}
+.dt-cpick.closing{animation:dt-cp-close .2s ease-in forwards}
+@keyframes dt-cp-open{from{opacity:0;max-height:0;padding-top:0;padding-bottom:0;margin-top:0;transform:scale(.97)}to{opacity:1;max-height:420px}}
+@keyframes dt-cp-close{from{opacity:1;max-height:420px}to{opacity:0;max-height:0;padding-top:0;padding-bottom:0;margin-top:0;transform:scale(.97)}}
+.dt-cpick-opts button,.dt-cpick-own{animation:dt-cp-item .34s cubic-bezier(.22,1,.36,1) both}
+.dt-cpick-opts button:nth-child(1){animation-delay:.06s}.dt-cpick-opts button:nth-child(2){animation-delay:.1s}
+.dt-cpick-opts button:nth-child(3){animation-delay:.14s}.dt-cpick-opts button:nth-child(4){animation-delay:.18s}.dt-cpick-own{animation-delay:.22s}
+@keyframes dt-cp-item{from{opacity:0;transform:translateY(8px)}}
+.dt-cheer[data-active]{background:linear-gradient(135deg,#8b5cf6,#ec4899);transform:scale(1.1);box-shadow:0 0 0 3px rgba(139,92,246,.25)}
 .dt-cpick-h{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;margin-bottom:8px}
 .dt-cpick-h button{all:unset;cursor:pointer;color:var(--dt-muted);font-size:16px;line-height:1;padding:0 4px}
 .dt-cpick-opts{display:grid;gap:6px}
@@ -482,6 +492,7 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
         fresh.forEach((name) => {
             [...$('dt-team').children].find((d) => d.firstChild?.textContent === name)?.setAttribute('data-new', '');
         });
+        if (cheerFor) markActiveCheer();
         const missing = t.no_target || [];
         $('dt-warn').hidden = !missing.length;
         $('dt-warn').textContent = missing.length
@@ -825,10 +836,28 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
         box.innerHTML = `<div class="dt-cpick-h">📣 Cheer ${esc(name)}<button type="button" data-cheer-close aria-label="Close">×</button></div>`
             + `<div class="dt-cpick-opts">${CHEER_PRESETS(first).map((m) => `<button type="button" data-cheer-msg="${esc(m)}">${esc(m)}</button>`).join('')}</div>`
             + `<form class="dt-cpick-own" data-cheer-form><input maxlength="80" placeholder="Or write your own…" aria-label="Your cheer"><button type="submit">Send</button></form>`;
+        box.classList.remove('closing');
         box.hidden = false;
-        fitCard();
+        box.style.animation = 'none'; void box.offsetWidth; box.style.animation = ''; // replay when switching TSA
+        markActiveCheer();
+        // Keep the card on screen as it grows, then bring the picker into view.
+        let t0 = performance.now();
+        const follow = () => { fitCard(); if (performance.now() - t0 < 360) requestAnimationFrame(follow); else box.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' }); };
+        requestAnimationFrame(follow);
     }
-    function closeCheerPick() { cheerFor = null; $('dt-cpick').hidden = true; $('dt-cpick').innerHTML = ''; if ('open' in el.dataset) fitCard(); }
+    function markActiveCheer() {
+        $('dt-team').querySelectorAll('.dt-cheer').forEach((b) => (Number(b.dataset.cheerId) === cheerFor?.id ? b.setAttribute('data-active', '') : b.removeAttribute('data-active')));
+    }
+    function closeCheerPick() {
+        cheerFor = null;
+        markActiveCheer();
+        const box = $('dt-cpick');
+        if (box.hidden) return;
+        const done = () => { box.hidden = true; box.innerHTML = ''; box.classList.remove('closing'); if ('open' in el.dataset) fitCard(); };
+        if (reduceMotion) { done(); return; }
+        box.classList.add('closing');
+        setTimeout(done, 200);
+    }
     async function sendCheer(message) {
         if (!cheerFor || !message.trim()) return;
         const to = cheerFor;
@@ -854,7 +883,10 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
     if (CHEER_URL) {
         el.addEventListener('click', (e) => {
             const b = e.target.closest('[data-cheer-id]');
-            if (b && !b.disabled) { openCheerPick(Number(b.dataset.cheerId), b.dataset.cheerName); return; }
+            if (b && !b.disabled) {
+                Number(b.dataset.cheerId) === cheerFor?.id ? closeCheerPick() : openCheerPick(Number(b.dataset.cheerId), b.dataset.cheerName);
+                return;
+            }
             if (e.target.closest('[data-cheer-close]')) { closeCheerPick(); return; }
             const m = e.target.closest('[data-cheer-msg]');
             if (m) sendCheer(m.dataset.cheerMsg);
