@@ -151,6 +151,20 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
 .dt-spark{position:absolute;left:50%;top:50%;width:7px;height:7px;border-radius:2px;pointer-events:none;animation:dt-spark .9s cubic-bezier(.22,1,.36,1) forwards}
 @keyframes dt-spark{0%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(220deg)}}
 @media (prefers-reduced-motion:reduce){#dt *,#dt{animation:none!important;transition:none!important}}
+/* Tiers above 100% (2026-12-03): On fire 125, Beast mode 150, Legend 200 */
+#dt[data-tier="125"] #dt-btn{box-shadow:0 0 0 1px rgba(249,115,22,.45),0 10px 34px -6px rgba(239,68,68,.6)}
+#dt[data-tier="200"] #dt-btn{box-shadow:0 0 0 1px rgba(139,92,246,.5),0 10px 36px -4px rgba(139,92,246,.7)}
+.dt-banner[data-kind=fire]{color:#fff;background:linear-gradient(135deg,#ef4444,#f97316 55%,#f59e0b)}
+.dt-banner[data-kind=legend]{color:#fff;background:linear-gradient(135deg,#6d28d9,#8b5cf6 50%,#d946ef)}
+.dt-pace{margin-top:10px;display:grid;gap:4px;font-size:12.5px;line-height:1.35}
+.dt-pace[hidden]{display:none}
+.dt-pace p{margin:0;padding:6px 9px;border-radius:9px;background:rgba(100,116,139,.08);color:var(--dt-fg)}
+.dt-pace p[data-tone=ahead]{background:rgba(16,185,129,.12);color:#047857}
+.dt-pace p[data-tone=behind]{background:rgba(249,115,22,.12);color:#c2410c}
+html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-tone=behind]{color:#fdba74}
+#dt-streak{position:absolute;top:-4px;left:-6px;padding:2px 6px;border-radius:99px;font-size:11px;font-weight:800;line-height:1.3;
+    color:#fff;background:linear-gradient(135deg,#ef4444,#f97316);box-shadow:0 0 0 2px var(--dt-bg),0 4px 10px -3px rgba(239,68,68,.6);display:none}
+#dt[data-streak] #dt-streak{display:block}
 @media print{#dt{display:none}}
 </style>`);
 
@@ -167,6 +181,7 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
                 <div><em style="background:repeating-linear-gradient(45deg,rgba(245,158,11,.7) 0 2px,rgba(245,158,11,.3) 2px 4px)"></em>Pending<b id="dt-lp"></b></div>
                 <div>Target<b id="dt-lt"></b></div>
             </div>
+            <div class="dt-pace" id="dt-pace" hidden></div>
             <div class="dt-team" id="dt-team" hidden></div>
             <div class="dt-rw" id="dt-rw" hidden></div>
             <div class="dt-warn" id="dt-warn" hidden></div>
@@ -178,6 +193,8 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
                     <linearGradient id="dt-ga" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#f97316"/></linearGradient>
                     <linearGradient id="dt-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset=".5" stop-color="#facc15"/><stop offset="1" stop-color="#eab308"/></linearGradient>
                     <linearGradient id="dt-gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#14b8a6"/></linearGradient>
+                    <linearGradient id="dt-fire" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#f97316"/></linearGradient>
+                    <linearGradient id="dt-legend" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#d946ef"/></linearGradient>
                 </defs>
                 <circle cx="44" cy="44" r="${R}" fill="none" stroke="var(--dt-track)" stroke-width="6"/>
                 <circle id="dt-ring" cx="44" cy="44" r="${R}" fill="none" stroke="url(#dt-ga)" stroke-width="6" stroke-linecap="round"
@@ -185,12 +202,24 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
             </svg>
             <span id="dt-pct"></span>
             <span id="dt-dot"></span>
+            <span id="dt-streak"></span>
         </button>`;
     document.body.appendChild(el);
 
     const $ = (id) => document.getElementById(id);
     const btn = $('dt-btn');
     let state = null;
+    // Tiers past the target (2026-12-03): after 100% the ring refills toward
+    // the next one, so there is always a next goal. TSA bubble only.
+    const TIERS = [
+        { at: 100, name: 'Target', icon: '🎯', ring: 'url(#dt-gg)' },
+        { at: 125, name: 'On fire', icon: '🔥', ring: 'url(#dt-fire)' },
+        { at: 150, name: 'Beast mode', icon: '⚡', ring: 'url(#dt-gold)' },
+        { at: 200, name: 'Legend', icon: '👑', ring: 'url(#dt-legend)' },
+    ];
+    let shift = null;      // { start: ISO, hours } — pace line (2026-12-03)
+    let streakPast = 0;    // days in a row on target before today (2026-12-03)
+    const streakNow = () => streakPast + (state?.hit ? 1 : 0);
     let rewards = null; // admin-set reward choices (2026-12-02), from the own-target response
     const GIFT_KEY = `dailyTarget.gift.${root.dataset.tsa}.${DAY}`; // gift box opened today
     const giftOpened = () => { try { return localStorage.getItem(GIFT_KEY) === '1'; } catch (e) { return true; } };
@@ -332,14 +361,20 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
         const pendPct = Math.max(0, pct - confPct);
 
         t.hit ? (el.dataset.hit = '') : delete el.dataset.hit;
-        const beast = !TEAM && t.target > 0 && t.achieved >= t.target * 1.5; // 150%: gold "Beast mode"
+        const ratio = t.target > 0 ? (t.achieved / t.target) * 100 : 0;
+        const tier = !TEAM && t.hit ? [...TIERS].reverse().find((x) => ratio >= x.at) : null;
+        const next = tier ? TIERS.find((x) => x.at > tier.at) : null;
+        const beast = !!tier && tier.at >= 150; // gold glow (150%), kept for Legend too
         beast ? (el.dataset.beast = '') : delete el.dataset.beast;
+        tier && tier.at > 100 ? (el.dataset.tier = String(tier.at)) : delete el.dataset.tier;
         t.pending > 0 ? (el.dataset.pending = '') : delete el.dataset.pending;
 
-        $('dt-ring').style.strokeDashoffset = String(CIRC * (1 - pct / 100));
-        $('dt-ring').setAttribute('stroke', beast ? 'url(#dt-gold)' : t.hit ? 'url(#dt-gg)' : 'url(#dt-ga)');
-        $('dt-pct').innerHTML = beast ? '🔥' : t.hit ? '🎯' : `${Math.floor(pct)}<small>%</small>`;
-        $('dt-chip').textContent = beast ? '🔥 Beast mode' : t.hit ? (t.over > 0 ? 'Above target' : 'Target hit') : `${Math.floor(pct)}% there`;
+        // Past the target the ring refills from this tier to the next one.
+        const ringPct = !tier ? pct : next ? ((ratio - tier.at) / (next.at - tier.at)) * 100 : 100;
+        $('dt-ring').style.strokeDashoffset = String(CIRC * (1 - Math.min(100, Math.max(0, ringPct)) / 100));
+        $('dt-ring').setAttribute('stroke', tier ? tier.ring : t.hit ? 'url(#dt-gg)' : 'url(#dt-ga)');
+        $('dt-pct').innerHTML = tier ? `${Math.floor(ratio)}<small>%</small>` : t.hit ? '🎯' : `${Math.floor(pct)}<small>%</small>`;
+        $('dt-chip').textContent = tier && tier.at > 100 ? `${tier.icon} ${tier.name}` : t.hit ? (t.over > 0 ? 'Above target' : 'Target hit') : `${Math.floor(pct)}% there`;
         $('dt-big').innerHTML = t.hit
             ? (t.over > 0 ? `+${peso(t.over)}<span>over target</span>` : `${peso(t.target)}<span>reached 🎉</span>`)
             : `${peso(t.remaining)}<span>left to go</span>`;
@@ -354,8 +389,9 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
             : `${LABEL}: ${peso(t.remaining)} left, ${Math.floor(pct)}% done.`);
         updatedAt = Date.now();
         tickUpdated();
-        try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t, d: new Date().toDateString() })); } catch (e) { /* full */ }
+        try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t, d: new Date().toDateString(), shift, streak: streakPast })); } catch (e) { /* full */ }
         renderRewards();
+        renderPace();
         if ('open' in el.dataset) fitCard(); // content height may have changed
         return checkMilestones(t);
     }
@@ -381,6 +417,52 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
         $('dt-warn').textContent = missing.length
             ? `Not counted (no Daily Target for this month in Projections): ${missing.join(', ')}`
             : '';
+    }
+
+    // Pace line, next tier, streak (2026-12-03). TSA bubble only. Pace: sales
+    // so far ÷ hours worked × the 9-hour day, from her first status change.
+    function renderPace() {
+        const box = $('dt-pace');
+        const t = state;
+        const s = streakNow();
+        s >= 2 ? (el.dataset.streak = '') : delete el.dataset.streak;
+        $('dt-streak').textContent = s >= 2 ? `🔥${s}` : '';
+        $('dt-streak').title = s >= 2 ? `${s} days in a row on target` : '';
+        if (TEAM || !t || t.empty || !(t.target > 0)) { box.hidden = true; box.innerHTML = ''; return; }
+
+        const lines = [];
+        const ratio = (t.achieved / t.target) * 100;
+        const next = TIERS.find((x) => x.at > ratio && x.at > 100 && t.hit);
+        const goalTier = t.hit ? next : TIERS[0];
+        const goal = goalTier ? t.target * goalTier.at / 100 : null;
+        if (t.hit) {
+            lines.push(next
+                ? { text: `${peso(goal - t.achieved)} to ${next.icon} ${next.name} (${next.at}%)` }
+                : { text: '👑 Legend! Every tier unlocked today.', tone: 'ahead' });
+        }
+
+        const start = shift?.start ? new Date(shift.start).getTime() : NaN;
+        const hours = shift?.hours || 9;
+        const now = Date.now();
+        const end = start + hours * 3600e3;
+        if (goal && start && now > start + 30 * 60e3 && now < end) {
+            const projected = t.achieved / ((now - start) / (hours * 3600e3));
+            const perHr = (goal - t.achieved) / ((end - now) / 3600e3);
+            const ahead = projected >= goal;
+            lines.push({
+                tone: ahead ? 'ahead' : 'behind',
+                text: ahead
+                    ? `On pace for ${peso(projected)} 🔥 · ahead for ${peso(goal)}`
+                    : `On pace for ${peso(projected)} · need ${peso(perHr)}/hr for ${peso(goal)}`,
+            });
+        }
+
+        if (!t.hit && streakPast >= 1) {
+            lines.push({ text: streakPast >= 2 ? `🔥 Hit today to keep your ${streakPast}-day streak` : '🔥 Hit today for a 2-day streak' });
+        }
+
+        box.hidden = !lines.length;
+        box.innerHTML = lines.map((l) => `<p${l.tone ? ` data-tone="${l.tone}"` : ''}>${l.text}</p>`).join('');
     }
 
     function tickUpdated() {
@@ -537,7 +619,7 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
     function checkMilestones(t) {
         if (!t || t.empty || !(t.target > 0)) return 0;
         const ratio = (t.achieved / t.target) * 100;
-        const levels = TEAM ? [100] : [150, 100, 75, 50];
+        const levels = TEAM ? [100] : [200, 150, 125, 100, 75, 50];
         const level = levels.find((m) => ratio >= m) || 0;
         let done = 0;
         try { done = Number(localStorage.getItem(MS_KEY) || 0); } catch (e) { /* private mode */ }
@@ -552,13 +634,26 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
             pop(0);
             confetti();
             const pick = !TEAM && rewards?.options?.length && !rewards?.claim;
+            const streak = TEAM ? 0 : streakNow();
+            const sub = pick ? '🎁 A gift is waiting in your bubble. Tap it!' : (t.hit_at ? `Reached at ${t.hit_at}` : 'Target reached');
             banner('hit', TEAM ? '🎯 Team target hit!' : `🎯 ${NAME ? `${NAME}, you` : 'You'} hit ${peso(t.target)} today!`,
-                TEAM ? `${peso(t.achieved)} of ${peso(t.target)}` : pick ? '🎁 A gift is waiting in your bubble. Tap it!' : (t.hit_at ? `Reached at ${t.hit_at}` : 'Target reached'));
+                TEAM ? `${peso(t.achieved)} of ${peso(t.target)}` : streak >= 2 ? `${sub} · 🔥 ${streak} days in a row!` : sub);
+            // Streak cheer at 3, 5, 10 and every 5 after (2026-12-03).
+            if (streak === 3 || (streak >= 5 && streak % 5 === 0)) {
+                setTimeout(() => banner('fire', `🔥 ${streak}-day streak!`, streak >= 10 ? 'Unstoppable. Keep it alive tomorrow.' : 'Keep it going tomorrow.'), 700);
+            }
             if (pick) setTimeout(() => open(), 900);
+        } else if (level === 125) {
+            pop(0);
+            banner('fire', '🔥 On fire!', `125% of today's target: ${peso(t.achieved)} so far · next: ⚡ Beast mode`);
         } else if (level === 150) {
             pop(0);
             confetti(true);
-            banner('gold', '🔥 Beast mode!', `150% of today's target: ${peso(t.achieved)} so far`);
+            banner('gold', '⚡ Beast mode!', `150% of today's target: ${peso(t.achieved)} so far · next: 👑 Legend`);
+        } else if (level === 200) {
+            pop(0);
+            confetti(true);
+            banner('legend', '👑 LEGEND!', `200% of today's target: ${peso(t.achieved)} today`);
         }
 
         return level;
@@ -607,7 +702,11 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
     // ── Data ───────────────────────────────────────────────────────────────
     try {
         const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
-        if (cached && cached.d === new Date().toDateString()) render(cached.t);
+        if (cached && cached.d === new Date().toDateString()) {
+            shift = cached.shift ?? null;
+            streakPast = cached.streak ?? 0;
+            render(cached.t);
+        }
     } catch (e) { /* ignore */ }
 
     async function refresh() {
@@ -615,7 +714,11 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
             const res = await fetch(ENDPOINT, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
             if (res.ok) {
                 const json = await res.json();
-                if (!TEAM) rewards = json.rewards ?? null;
+                if (!TEAM) {
+                    rewards = json.rewards ?? null;
+                    shift = json.shift ?? null;
+                    streakPast = Number(json.streak || 0);
+                }
                 render(json.target);
                 if (!TEAM && Array.isArray(json.team_hits)) announceHits(json.team_hits);
                 if (TEAM && Array.isArray(json.reward_picks)) announcePicks(json.reward_picks);
@@ -640,7 +743,7 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
 
     const start = () => refresh();
     'requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 2000 }) : setTimeout(start, 300);
-    setInterval(() => { if (!document.hidden) refresh(); tickUpdated(); }, 60000);
+    setInterval(() => { if (!document.hidden) refresh(); tickUpdated(); if (state) renderPace(); }, 60000);
     // Back from another tab/app: play anything missed, then catch up.
     let backTimer = 0;
     function onBack() {

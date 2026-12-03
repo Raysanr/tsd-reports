@@ -7,6 +7,7 @@ use App\Models\LeadActivity;
 use App\Models\Order;
 use App\Models\ProjectionColumn;
 use App\Models\TsaShift;
+use App\Models\TsaStatusLog;
 use App\Models\User;
 use App\Support\ProjectionCalculator;
 use App\Support\ProjectionMonth;
@@ -179,5 +180,46 @@ class TsaDailyTargetTest extends TestCase
         TsaDailyTarget::refresh($tsa);
 
         $this->actingAs($user)->getJson(route('calls.tsa-status.own-target'))->assertJsonPath('target.confirmed', 700);
+    }
+
+    /** Streaks (2026-12-03): hit days in a row before today; rest days and
+     *  days not worked are skipped, a worked day below target ends it. */
+    public function test_streak_counts_hit_days_skipping_rest_and_idle_days(): void
+    {
+        $this->travelTo(today()->setDay(15)->setTime(10, 0));
+        $this->seedProjection();
+        $tsa = $this->tsa('SH Naturals');
+        $target = TsaDailyTarget::for($tsa)['target'];
+        $day = fn (int $back) => today()->subDays($back)->setTime(11, 0);
+        $tsa->update(['first_day' => null, 'rest_day_of_week' => strtolower($day(2)->format('l'))]);
+
+        $this->upsellOrder($tsa, 'o-14', $target, ['pancake_created_at' => $day(1)]);  // hit
+        // 13th: rest day, skipped
+        $this->upsellOrder($tsa, 'o-12', $target, ['pancake_created_at' => $day(3)]);  // hit
+        // 11th: not worked, skipped
+        $this->upsellOrder($tsa, 'o-10', 100, ['pancake_created_at' => $day(5)]);      // worked, missed: ends it
+        $this->upsellOrder($tsa, 'o-9', $target, ['pancake_created_at' => $day(6)]);   // beyond the break
+
+        $this->assertSame(2, TsaDailyTarget::streakBefore($tsa->fresh()));
+    }
+
+    /** Pace line (2026-12-03): the day starts at her first non-Logout status
+     *  change, else her scheduled shift_start. */
+    public function test_shift_start_is_first_status_change_else_scheduled_start(): void
+    {
+        $this->travelTo(today()->setTime(13, 0));
+        $tsa = $this->tsa('SH Naturals');
+        $tsa->update(['shift_start' => '08:01']);
+        $this->assertSame('08:01', TsaDailyTarget::shiftStartedAt($tsa)->format('H:i'));
+
+        TsaStatusLog::create(['tsa_id' => $tsa->id, 'status' => TsaShift::STATUS_LOGOUT, 'created_at' => today()->setTime(7, 0)]);
+        TsaStatusLog::create(['tsa_id' => $tsa->id, 'status' => TsaShift::STATUS_LOGIN, 'created_at' => today()->setTime(9, 12)]);
+        $this->assertSame('09:12', TsaDailyTarget::shiftStartedAt($tsa)->format('H:i'));
+
+        $this->seedProjection();
+        $json = $this->actingAs($this->userFor($tsa))->getJson(route('calls.tsa-status.own-target'))->assertOk()->json();
+        $this->assertSame(9, $json['shift']['hours']);
+        $this->assertStringContainsString('T09:12', $json['shift']['start']);
+        $this->assertSame(0, $json['streak']);
     }
 }

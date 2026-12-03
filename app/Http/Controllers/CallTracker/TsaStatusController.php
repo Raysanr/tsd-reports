@@ -188,6 +188,10 @@ class TsaStatusController extends Controller
             'team_hits' => $teamHits,
             // Reward choices once she hits the target (2026-12-02); null = none set up.
             'rewards'   => \App\Support\TargetRewards::forBubble($tsa),
+            // Pace line + streaks (2026-12-03): working-day start and length,
+            // and days in a row on target before today.
+            'shift'     => ['start' => \App\Support\TsaDailyTarget::shiftStartedAt($tsa)?->toIso8601String(), 'hours' => \App\Support\TsaDailyTarget::SHIFT_HOURS],
+            'streak'    => \App\Support\TsaDailyTarget::streakBefore($tsa),
         ]);
     }
 

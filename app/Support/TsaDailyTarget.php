@@ -6,6 +6,7 @@ use App\Models\LeadActivity;
 use App\Models\Order;
 use App\Models\ProjectionColumn;
 use App\Models\TsaShift;
+use App\Models\TsaStatusLog;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -161,6 +162,75 @@ class TsaDailyTarget
         Cache::add($key, now()->format('g:i A'), now()->endOfDay());
 
         return Cache::get($key);
+    }
+
+    /** Hours in a TSA's working day, for the bubble's pace line (2026-12-03). */
+    public const SHIFT_HOURS = 9;
+
+    /** When this TSA's working day started (2026-12-03, pace line): her first
+     *  status change today other than Logout, else her scheduled shift_start
+     *  ("08:01"), else null. A real start is cached for the day. */
+    public static function shiftStartedAt(TsaShift $tsa): ?Carbon
+    {
+        $key = 'tsa_daily_target.start.' . (DataSet::isPartners() ? 'partners.' : '') . "{$tsa->id}." . today()->toDateString();
+        $cached = Cache::get($key);
+        if ($cached) {
+            return Carbon::parse($cached);
+        }
+        $first = TsaStatusLog::where('tsa_id', $tsa->id)->where('status', '!=', TsaShift::STATUS_LOGOUT)
+            ->whereBetween('created_at', [today(), today()->endOfDay()])->min('created_at');
+        if ($first) {
+            $at = Carbon::parse($first);
+            Cache::put($key, $at->toIso8601String(), now()->endOfDay());
+
+            return $at;
+        }
+        if ($tsa->shift_start && preg_match('/^(\d{1,2}):(\d{2})/', $tsa->shift_start, $m)) {
+            return today()->setTime((int) $m[1], (int) $m[2]);
+        }
+
+        return null;
+    }
+
+    /** Working days in a row BEFORE today on which this TSA hit her daily
+     *  target (2026-12-03, streaks). Rest days and days she didn't work (no
+     *  status change, no sales) are skipped, not breaks; a worked day below
+     *  target, or one without a Projections target, ends it. Today is left
+     *  out: the bubble adds 1 once today is hit. Cached for the day. */
+    public static function streakBefore(TsaShift $tsa, ?Carbon $date = null, int $maxDays = 60): int
+    {
+        $date ??= today();
+        $key = 'tsa_daily_target.streak.' . (DataSet::isPartners() ? 'partners.' : '') . "{$tsa->id}." . $date->toDateString();
+
+        return Cache::remember($key, now()->endOfDay(), function () use ($tsa, $date, $maxDays) {
+            $tsa->loadMissing('restDays');
+            $streak = 0;
+            for ($i = 1; $i <= $maxDays; $i++) {
+                $day = $date->copy()->subDays($i);
+                if ($tsa->first_day && $day->lt($tsa->first_day)) {
+                    break;
+                }
+                if ($tsa->isOffOn($day)) {
+                    continue;
+                }
+                $one = self::for($tsa, $day);
+                if ($one === null) {
+                    break;
+                }
+                $worked = $one['achieved'] > 0 || TsaStatusLog::where('tsa_id', $tsa->id)
+                    ->where('status', '!=', TsaShift::STATUS_LOGOUT)
+                    ->whereBetween('created_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])->exists();
+                if (!$worked) {
+                    continue;
+                }
+                if (!$one['hit']) {
+                    break;
+                }
+                $streak++;
+            }
+
+            return $streak;
+        });
     }
 
     /** Projections' Gross Sales for "<shift> — Individual TSA: Daily Target"
