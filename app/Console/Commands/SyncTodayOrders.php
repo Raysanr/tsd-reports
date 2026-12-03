@@ -300,6 +300,13 @@ class SyncTodayOrders extends Command
                 ? Carbon::parse($createdAt, 'UTC')->setTimezone('Asia/Manila')
                 : null;
 
+            // The roster on the order's OWN date, not the sync's: this run also
+            // fetches old orders touched today, and judging those by today's
+            // roster wiped removed TSAs' names (2026-11-06: 247 October orders).
+            // Loaded here, before the seller checks and the add-on item pick
+            // below use it (moved up 2026-12-03).
+            $this->loadTsaMaps($carbonPHT ?? $date);
+
             // Fix #13: membership in "today's sync" is decided by last-updated time
             // (matching the updateStatus=updated_at filter in handle()), not
             // insertion time — see the fetch-params note there.
@@ -506,10 +513,6 @@ class SyncTodayOrders extends Command
             $productName       = $productInfo['name'];
             $bundleDescription = $productInfo['display_id'];
             $baseProductName   = $productInfo['base_name'];
-            // The roster on the order's OWN date, not the sync's: this run also
-            // fetches old orders touched today, and judging those by today's
-            // roster wiped removed TSAs' names (2026-11-06: 247 October orders).
-            $this->loadTsaMaps($carbonPHT ?? $date);
             $tsaInfo           = $this->extractTsaInfo($tagNames, $raw, $productName, $bundleDescription);
 
             // Root-cause fix: $carbonPHT (Pancake's inserted_at) is when the lead/order
@@ -592,17 +595,17 @@ class SyncTodayOrders extends Command
             // read returned_upsell_amount instead of amount for exactly
             // this reason; every other consumer didn't.
             $amount = ($isUpsell || $isReturnedUpsell || $isUpsellOnVoidedOrder)
-                ? Order::extractUpsellAmount($raw)
+                ? Order::extractUpsellAmount($raw, $this->sellerKeywords())
                 : (float)($raw['total_price'] ?? $raw['cod'] ?? 0);
 
             // Same value as $amount now for a Returned/Returning row (see the
             // fix above) — kept as its own column anyway since
             // RtsReportController and others already read it by name, and
             // removing the redundancy isn't this fix's job.
-            $returnedUpsellAmount = $isReturnedUpsell ? Order::extractUpsellAmount($raw) : 0.0;
+            $returnedUpsellAmount = $isReturnedUpsell ? Order::extractUpsellAmount($raw, $this->sellerKeywords()) : 0.0;
 
             // Same reasoning as $returnedUpsellAmount above, for the Restocking case.
-            $restockingUpsellAmount = $isRestockingUpsell ? Order::extractUpsellAmount($raw) : 0.0;
+            $restockingUpsellAmount = $isRestockingUpsell ? Order::extractUpsellAmount($raw, $this->sellerKeywords()) : 0.0;
 
             $parsed[] = [
                 'pancake_order_id'        => (string)$raw['id'],
@@ -827,41 +830,18 @@ class SyncTodayOrders extends Command
             if (count($items) < 2 && Order::remainingItemIsJustTheBase($raw) && !Order::hasSeparateParcelTag($rawTagNames)) {
                 return ['name' => null, 'display_id' => null, 'base_name' => null]; // upsell add-on was removed; nothing valid to show
             }
-            $hintIndex = Order::findItemIndexByTagHint($raw);
-            if ($hintIndex !== null) {
-                $vi = $items[$hintIndex]['variation_info'] ?? [];
-                // Base = the other item, whichever one ISN'T the tag-identified
-                // upsell — matching Fix #7's discovery that array order isn't
-                // trustworthy (order #1325787 had the base item listed AFTER the
-                // upsell).
-                $baseIndex = $hintIndex === 0 ? (count($items) > 1 ? 1 : null) : 0;
-                return [
-                    'name'        => $vi['name'] ?? $items[$hintIndex]['product_name'] ?? null,
-                    'display_id'  => $vi['display_id'] ?? null,
-                    'base_name'   => $baseIndex !== null ? $itemName($items[$baseIndex]) : null,
-                ];
-            }
-
-            // No parens hint — try the "UPSELL TSD - Base + Addon" dash form,
-            // which names the BASE instead (Fix #9, order #1358116, Katherine
-            // Chua: array position had the ₱1,000 Lumicare+Haplunas addon at
-            // index 0, so the old positional fallback below reported it as
-            // 'base_name' and the ₱800 Pterygium base as the upsell product —
-            // backwards. Order::findBaseItemIndexByDashTag() reads the tag's
-            // own named base before ever trusting position, same as
-            // extractUpsellAmount() now does.
-            $baseIndex = Order::findBaseItemIndexByDashTag($raw);
-            if ($baseIndex !== null && count($items) >= 2) {
-                $upsellIndex = null;
-                foreach ($items as $i => $item) {
-                    if ($i !== $baseIndex) { $upsellIndex = $i; break; }
-                }
-                if ($upsellIndex !== null) {
-                    $vi = $items[$upsellIndex]['variation_info'] ?? [];
+            // Which item is the add-on: Order::upsellItemIndexes() (2026-12-03,
+            // order #1401259) — assigned staff, then tags, then position. The
+            // base is the first item that isn't the add-on.
+            if (count($items) >= 2) {
+                $upsellIdx = Order::upsellItemIndexes($raw, $this->sellerKeywords());
+                $baseIdx   = array_values(array_diff(array_keys($items), $upsellIdx))[0] ?? null;
+                if ($upsellIdx) {
+                    $vi = $items[$upsellIdx[0]]['variation_info'] ?? [];
                     return [
-                        'name'       => $vi['name'] ?? $items[$upsellIndex]['product_name'] ?? null,
+                        'name'       => $vi['name'] ?? $items[$upsellIdx[0]]['product_name'] ?? null,
                         'display_id' => $vi['display_id'] ?? null,
-                        'base_name'  => $itemName($items[$baseIndex]),
+                        'base_name'  => $baseIdx !== null ? $itemName($items[$baseIdx]) : null,
                     ];
                 }
             }
@@ -931,7 +911,7 @@ class SyncTodayOrders extends Command
         // page account that created the lead, not a TSA, so it's deliberately never
         // consulted here.
         $sellerInfo = null;
-        foreach (\array_slice($raw['items'] ?? [], 1) as $item) {
+        foreach ($this->sellerScanItems($raw) as $item) {
             $seller = strtolower($item['assigning_seller']['name'] ?? '');
             foreach ($this->sellerMap as $keyword => $info) {
                 if ($seller !== '' && str_contains($seller, $keyword)) {
@@ -1076,10 +1056,30 @@ class SyncTodayOrders extends Command
         );
     }
 
-    // True if any item at index 1+ was added by a known TSA seller account
+    /** Lowercase seller keywords of the roster loadTsaMaps() last loaded. */
+    private function sellerKeywords(): array
+    {
+        return array_keys($this->sellerMap);
+    }
+
+    /** Items whose assigning_seller can credit a TSA: the add-on item(s)
+     *  from Order::upsellItemIndexes() first (2026-12-03, order #1401259 —
+     *  Mariel's add-on was item 0, which the old items[1:] scan never
+     *  looked at), then the rest of items[1:] as before. Item 0 is only
+     *  included when it is the add-on. */
+    private function sellerScanItems(array $raw): array
+    {
+        $items = array_values($raw['items'] ?? []);
+        if (count($items) < 2) return [];
+        $order = array_unique(array_merge(Order::upsellItemIndexes($raw, $this->sellerKeywords()), range(1, count($items) - 1)));
+
+        return array_map(fn ($i) => $items[$i], $order);
+    }
+
+    // True if any add-on item (see sellerScanItems()) was added by a known TSA seller account
     private function hasUpsellBySeller(array $raw): bool
     {
-        foreach (\array_slice($raw['items'] ?? [], 1) as $item) {
+        foreach ($this->sellerScanItems($raw) as $item) {
             $seller = strtolower($item['assigning_seller']['name'] ?? '');
             foreach ($this->sellerMap as $keyword => $_) {
                 if ($seller !== '' && str_contains($seller, $keyword)) {

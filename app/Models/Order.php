@@ -739,7 +739,7 @@ class Order extends Model
      * "the upsell," undercounting by ₱200. findBaseItemIndexByDashTag() below
      * now reads the dash tag's own named base before ever trusting position.
      */
-    public static function extractUpsellAmount(array $raw): float
+    public static function extractUpsellAmount(array $raw, ?array $sellerKeywords = null): float
     {
         $items = $raw['items'] ?? [];
 
@@ -754,27 +754,13 @@ class Order extends Model
             return (float) ($vi['retail_price'] ?? $raw['total_price'] ?? $raw['cod'] ?? 0);
         }
 
-        $hintIndex = self::findItemIndexByTagHint($raw);
-        if ($hintIndex !== null) {
-            $vi    = $items[$hintIndex]['variation_info'] ?? [];
-            $price = (float) ($vi['retail_price'] ?? 0);
-            $qty   = (int) ($items[$hintIndex]['quantity'] ?? 1);
-            return $price * $qty;
-        }
-
-        $baseIndex = self::findBaseItemIndexByDashTag($raw);
-
+        // Which item(s) are the add-on: upsellItemIndexes() (2026-12-03) —
+        // assigned staff first, then tags, then position.
         $upsellAmount = 0.0;
-        foreach ($items as $i => $item) {
-            if ($baseIndex !== null) {
-                if ($i === $baseIndex) continue;
-            } elseif ($i === 0) {
-                continue;
-            }
-
-            $vi    = $item['variation_info'] ?? [];
+        foreach (self::upsellItemIndexes($raw, $sellerKeywords) as $i) {
+            $vi    = $items[$i]['variation_info'] ?? [];
             $price = (float) ($vi['retail_price'] ?? 0);
-            $qty   = (int) ($item['quantity'] ?? 1);
+            $qty   = (int) ($items[$i]['quantity'] ?? 1);
             $upsellAmount += $price * $qty;
         }
 
@@ -782,6 +768,87 @@ class Order extends Model
         // product). If retail_price is missing/zero on every upsell item,
         // return 0 rather than inflating the total with the base's value.
         return $upsellAmount;
+    }
+
+    /**
+     * Index(es) of the TSA's add-on item(s) on a 2+ item order. Single source
+     * of truth for the upsell amount (extractUpsellAmount()), the upsell
+     * product name and the TSA credit (SyncTodayOrders).
+     *
+     * 2026-12-03, order #1401259 (Mariel): Sinuxyl Nasal Inhaler ₱500 (her
+     * add-on, assigned to her) listed FIRST, base Sinuxyl ₱1,000 second,
+     * tagged "UPSELL TSD - Sinuxyl Inhaler". The old rule took item 0 as the
+     * base whenever no tag shape named an item, so it counted the ₱1,000 base
+     * as her upsell. Pancake doesn't keep the add-on last, so in order:
+     *   1. Assigned staff — the item(s) whose own assigning_seller is a TSA
+     *      account, when some other item isn't (a TSA on every item says
+     *      nothing about which one was the add-on).
+     *   2. "UPSELL TSD (Addon)" — names the add-on.
+     *   3. "UPSELL TSD - Base + Addon" — names the base; the rest is add-on.
+     *   4. Position: item 0 is the base, the rest is add-on.
+     * The one-name dash form ("UPSELL TSD - X") is NOT used to pick an item:
+     * in production X is sometimes the add-on and sometimes the base (e.g.
+     * "UPSELL TSD - GINSENG SERUM" on Ginseng Serum + Scar Cream, see
+     * ReconcileOrderStatusesTest), so it can't be trusted either way.
+     *
+     * $sellerKeywords: lowercase TSA seller keywords (SyncTodayOrders passes
+     * its roster for the order's date); null loads every TSA's, only when an
+     * item actually has an assigned seller.
+     *
+     * @return int[]
+     */
+    public static function upsellItemIndexes(array $raw, ?array $sellerKeywords = null): array
+    {
+        $items = array_values($raw['items'] ?? []);
+        $n = count($items);
+        if ($n < 2) {
+            return $n === 1 ? [0] : [];
+        }
+
+        $sellers = array_map(fn ($item) => strtolower(trim($item['assigning_seller']['name'] ?? '')), $items);
+        if (array_filter($sellers)) {
+            $keywords = $sellerKeywords ?? self::tsaSellerKeywords();
+            $tsaItems = [];
+            foreach ($sellers as $i => $seller) {
+                if ($seller === '') continue;
+                foreach ($keywords as $kw) {
+                    if ($kw !== '' && str_contains($seller, strtolower($kw))) {
+                        $tsaItems[] = $i;
+                        break;
+                    }
+                }
+            }
+            if ($tsaItems && count($tsaItems) < $n) {
+                return $tsaItems;
+            }
+        }
+
+        $hint = self::findItemIndexByTagHint($raw);
+        if ($hint !== null) return [$hint];
+
+        $base = self::findBaseItemIndexByDashTag($raw);
+        if ($base !== null) {
+            return array_values(array_diff(range(0, $n - 1), [$base]));
+        }
+
+        return range(1, $n - 1);
+    }
+
+    /** Every TSA's seller-account keywords (removed TSAs too, so older orders
+     *  still resolve), lowercase. Cached 5 minutes per process. */
+    private static array $tsaSellerKeywordCache = ['at' => 0, 'list' => []];
+
+    public static function tsaSellerKeywords(): array
+    {
+        if (time() - self::$tsaSellerKeywordCache['at'] > 300) {
+            $list = TsaShift::withTrashed()->get()
+                ->flatMap(fn (TsaShift $s) => $s->seller_keywords_array)
+                ->map(fn ($kw) => strtolower(trim((string) $kw)))
+                ->filter()->unique()->values()->all();
+            self::$tsaSellerKeywordCache = ['at' => time(), 'list' => $list];
+        }
+
+        return self::$tsaSellerKeywordCache['list'];
     }
 
     /**

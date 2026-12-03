@@ -91,4 +91,56 @@ class OrderExtractUpsellAmountTest extends TestCase
 
         $this->assertSame(500.0, Order::extractUpsellAmount($raw));
     }
+
+    /** 2026-12-03, order #1401259 (Mariel): her add-on listed FIRST and
+     *  assigned to her account; the base is assigned to the marketer. */
+    public function test_assigned_staff_picks_the_addon_wherever_it_is_listed(): void
+    {
+        $raw = [
+            'tags' => [['id' => 1, 'name' => 'UPSELL TSD - Sinuxyl Inhaler']],
+            'items' => [
+                ['variation_info' => ['name' => 'Sinuxyl Nasal Inhaler', 'retail_price' => 500], 'quantity' => 1,
+                    'assigning_seller' => ['name' => 'Mariel Entanto']],
+                ['variation_info' => ['name' => 'Sinuxyl', 'retail_price' => 1000], 'quantity' => 1,
+                    'assigning_seller' => ['name' => 'CRD ANNA PACLIBARE 2']],
+            ],
+        ];
+
+        $this->assertSame([0], Order::upsellItemIndexes($raw, ['mariel']));
+        $this->assertSame(500.0, Order::extractUpsellAmount($raw, ['mariel']));
+    }
+
+    /** A TSA on every item says nothing about which is the add-on — falls
+     *  through to the tag / position rules. */
+    public function test_tsa_on_every_item_falls_back_to_tags_then_position(): void
+    {
+        $raw = [
+            'tags' => [],
+            'items' => [
+                ['variation_info' => ['name' => 'Sinuxyl', 'retail_price' => 1000], 'quantity' => 1,
+                    'assigning_seller' => ['name' => 'Mariel Entanto']],
+                ['variation_info' => ['name' => 'Ear Relief Balm', 'retail_price' => 500], 'quantity' => 1,
+                    'assigning_seller' => ['name' => 'Mariel Entanto']],
+            ],
+        ];
+
+        $this->assertSame([1], Order::upsellItemIndexes($raw, ['mariel']));
+        $this->assertSame(500.0, Order::extractUpsellAmount($raw, ['mariel']));
+    }
+
+    /** Add-on assigned to the TSA at the usual position 1 — unchanged. */
+    public function test_assigned_staff_at_position_one_unchanged(): void
+    {
+        $raw = [
+            'tags' => [],
+            'items' => [
+                ['variation_info' => ['name' => 'Sinuxyl', 'retail_price' => 1000], 'quantity' => 1,
+                    'assigning_seller' => ['name' => 'Page Admin']],
+                ['variation_info' => ['name' => 'Ear Relief Balm', 'retail_price' => 500], 'quantity' => 2,
+                    'assigning_seller' => ['name' => 'Mariel Entanto']],
+            ],
+        ];
+
+        $this->assertSame(1000.0, Order::extractUpsellAmount($raw, ['mariel']));
+    }
 }
