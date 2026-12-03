@@ -473,6 +473,11 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
     });
 
     // ── Celebrations (2026-12-02: bigger hit moment, milestones, shout-outs) ─
+    // Away = tab hidden or window not focused (Pancake, another app). A
+    // celebration reached while away isn't marked seen, so it plays when they
+    // come back (2026-12-03).
+    const away = () => document.hidden || !document.hasFocus();
+    let lastHits = [], lastPicks = [];
     function pop(added) {
         if (reduceMotion) return;
         btn.classList.remove('dt-pop'); void btn.offsetWidth; btn.classList.add('dt-pop');
@@ -536,7 +541,7 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
         const level = levels.find((m) => ratio >= m) || 0;
         let done = 0;
         try { done = Number(localStorage.getItem(MS_KEY) || 0); } catch (e) { /* private mode */ }
-        if (level <= done) return 0;
+        if (level <= done || away()) return 0;
         try { localStorage.setItem(MS_KEY, String(level)); } catch (e) { /* private mode */ }
 
         if (level === 50) {
@@ -563,6 +568,8 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
     // new pick or change, remembered per browser per day.
     const PICKS_KEY = `dailyTarget.picks.${root.dataset.tsa}.${DAY}`;
     function announcePicks(picks) {
+        lastPicks = picks;
+        if (away()) return;
         let seen = {};
         try { seen = JSON.parse(localStorage.getItem(PICKS_KEY) || '{}'); } catch (e) { /* ignore */ }
         const fresh = picks.filter((p) => !p.given && seen[p.id] !== p.reward);
@@ -580,6 +587,8 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
     // Teammates who hit their target: one shout-out each, once per day.
     // Returns the names announced now.
     function announceHits(hits) {
+        lastHits = hits;
+        if (away()) return [];
         let seen = [];
         try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch (e) { /* ignore */ }
         const fresh = hits.filter((h) => !seen.includes(h.name));
@@ -632,5 +641,18 @@ html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
     const start = () => refresh();
     'requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 2000 }) : setTimeout(start, 300);
     setInterval(() => { if (!document.hidden) refresh(); tickUpdated(); }, 60000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && updatedAt && Date.now() - updatedAt > 60000) refresh(); });
+    // Back from another tab/app: play anything missed, then catch up.
+    let backTimer = 0;
+    function onBack() {
+        if (away()) return;
+        clearTimeout(backTimer);
+        backTimer = setTimeout(() => {
+            if (state) checkMilestones(state);
+            if (!TEAM) announceHits(lastHits);
+            else announcePicks(lastPicks);
+            if (updatedAt && Date.now() - updatedAt > 60000) refresh();
+        }, 400);
+    }
+    document.addEventListener('visibilitychange', onBack);
+    window.addEventListener('focus', onBack);
 }
