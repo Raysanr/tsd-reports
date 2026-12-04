@@ -189,9 +189,29 @@
     .ann-chip span { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 13px; font-weight: 700; cursor: pointer; }
     .ann-chip input:checked + span { background: var(--primary-dark); border-color: var(--primary-dark); color: #ffffff; }
     .ann-chip input:focus-visible + span { outline: 3px solid color-mix(in srgb, var(--primary) 70%, transparent); outline-offset: 2px; }
-    .ann-dialog input.ann-date { display: block; margin-top: 10px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; color-scheme: light; }
-    html.dark .ann-dialog input.ann-date { color-scheme: dark; }
-    .ann-dialog input.ann-date[hidden] { display: none; }
+    /* Pick date calendar (2026-12-04): inline month grid, past days off,
+       the days it will show tinted, the last day filled. */
+    .ann-cal { margin-top: 12px; max-width: 320px; padding: 12px; border-radius: 16px; background: var(--bg); box-shadow: 0 0 0 1px var(--line); animation: ann-cal-in .26s cubic-bezier(.22,1,.36,1) both; }
+    .ann-cal[hidden] { display: none; }
+    @keyframes ann-cal-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+    .ann-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+    .ann-cal-month { font-size: 14px; font-weight: 800; }
+    .ann-cal-nav { width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .ann-cal-nav:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
+    .ann-cal-nav:disabled { opacity: .3; cursor: default; }
+    .ann-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+    .ann-cal-grid.is-swap { animation: ann-swap .24s ease-out both; }
+    .ann-cal-wd { height: 28px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
+    .ann-cal-day { height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s; }
+    .ann-cal-day:hover:not(:disabled):not([aria-pressed="true"]) { background: color-mix(in srgb, var(--primary) 18%, var(--surface)); }
+    .ann-cal-day.in-range { background: color-mix(in srgb, var(--primary) 11%, transparent); border-radius: 6px; }
+    .ann-cal-day.is-today { box-shadow: inset 0 0 0 1.5px var(--primary); }
+    .ann-cal-day[aria-pressed="true"] { background: var(--primary-dark); color: #ffffff; box-shadow: none; border-radius: 10px; }
+    .ann-cal-day:disabled { color: var(--muted); opacity: .35; cursor: default; }
+    .ann-cal-foot { margin: 8px 2px 0; min-height: 18px; font-size: 13px; color: var(--muted); }
+    .ann-cal-foot.is-error { color: #b91c1c; font-weight: 600; }
+    html.dark .ann-cal-foot.is-error { color: #f87171; }
+    @media (prefers-reduced-motion: reduce) { .ann-cal, .ann-cal-grid.is-swap { animation: none; } }
     .ann-hint { margin-right: auto; font-size: 13px; color: var(--muted); }
     .ann-post { border: 0; border-radius: 12px; height: 44px; padding: 0 22px; background: var(--ink); color: var(--surface); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
     .ann-live { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -650,7 +670,16 @@
                     @endforeach
                     <label class="ann-chip"><input type="radio" name="ends_on" value="custom" data-ann-custom><span>Pick date</span></label>
                 </div>
-                <input type="date" class="ann-date" name="ends_on_custom" min="{{ today()->toDateString() }}" aria-label="Show until this date" data-ann-date hidden>
+                <input type="hidden" name="ends_on_custom" data-ann-date>
+                <div class="ann-cal" data-ann-cal data-today="{{ today()->toDateString() }}" hidden>
+                    <div class="ann-cal-head">
+                        <button type="button" class="ann-cal-nav" data-ann-cal-step="-1" aria-label="Previous month"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+                        <span class="ann-cal-month" data-ann-cal-month aria-live="polite"></span>
+                        <button type="button" class="ann-cal-nav" data-ann-cal-step="1" aria-label="Next month"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+                    </div>
+                    <div class="ann-cal-grid" data-ann-cal-grid></div>
+                    <p class="ann-cal-foot" data-ann-cal-foot>Pick the last day it shows.</p>
+                </div>
             </fieldset>
             <div class="ann-d-actions"><span class="ann-hint">Shows as a banner for everyone</span><button type="submit" class="ann-post">Post</button></div>
         </form>
@@ -1255,14 +1284,62 @@
         openDlg(compose);
         compose.querySelector('#annTitleInput')?.focus();
     });
-    // "Pick date" (2026-12-04): shows a date box; required only while chosen.
-    const customDate = compose?.querySelector('[data-ann-date]');
-    compose?.querySelectorAll('input[name="ends_on"]').forEach((r) => r.addEventListener('change', () => {
-        const on = compose.querySelector('[data-ann-custom]').checked;
-        customDate.hidden = !on;
-        customDate.required = on;
-        if (on) { customDate.focus(); try { customDate.showPicker(); } catch (_) {} }
-    }));
+    // "Pick date" (2026-12-04): an inline calendar; the chip then reads
+    // "Until Dec 20". Posting is blocked until a day is picked.
+    const cal = compose?.querySelector('[data-ann-cal]');
+    if (cal) {
+        const val = compose.querySelector('[data-ann-date]');
+        const custom = compose.querySelector('[data-ann-custom]');
+        const chip = custom.nextElementSibling;
+        const grid = cal.querySelector('[data-ann-cal-grid]');
+        const foot = cal.querySelector('[data-ann-cal-foot]');
+        const pad = (n) => String(n).padStart(2, '0');
+        const iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        const parse = (v) => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); };
+        const today = parse(cal.dataset.today);
+        let view = new Date(today.getFullYear(), today.getMonth(), 1);
+        const nice = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const draw = (swap) => {
+            cal.querySelector('[data-ann-cal-month]').textContent = view.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            cal.querySelector('[data-ann-cal-step="-1"]').disabled = view <= new Date(today.getFullYear(), today.getMonth(), 1);
+            const picked = val.value ? parse(val.value) : null;
+            let html = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((w) => '<span class="ann-cal-wd" aria-hidden="true">' + w + '</span>').join('');
+            html += '<span></span>'.repeat(view.getDay());
+            const days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+            for (let i = 1; i <= days; i++) {
+                const d = new Date(view.getFullYear(), view.getMonth(), i);
+                const cls = ['ann-cal-day'];
+                if (+d === +today) cls.push('is-today');
+                if (picked && d >= today && d < picked) cls.push('in-range');
+                const on = picked && +d === +picked;
+                html += '<button type="button" class="' + cls.join(' ') + '" data-day="' + iso(d) + '" aria-pressed="' + (on ? 'true' : 'false') + '"'
+                    + ' aria-label="' + d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '"' + (d < today ? ' disabled' : '') + '>' + i + '</button>';
+            }
+            grid.innerHTML = html;
+            if (swap && smooth) { grid.classList.remove('is-swap'); void grid.offsetWidth; grid.classList.add('is-swap'); }
+        };
+        const setFoot = (text, err) => { foot.textContent = text; foot.classList.toggle('is-error', !!err); };
+        cal.addEventListener('click', (e) => {
+            const step = e.target.closest('[data-ann-cal-step]');
+            if (step) { view = new Date(view.getFullYear(), view.getMonth() + Number(step.dataset.annCalStep), 1); draw(true); return; }
+            const day = e.target.closest('[data-day]');
+            if (!day || day.disabled) return;
+            val.value = day.dataset.day;
+            const d = parse(val.value);
+            const n = Math.round((d - today) / 86400000) + 1;
+            chip.textContent = 'Until ' + nice(d);
+            setFoot('Shows for ' + n + ' day' + (n === 1 ? '' : 's') + ', through ' + nice(d) + '.');
+            draw(false);
+            grid.querySelector('[data-day="' + val.value + '"]')?.focus();
+        });
+        compose.querySelectorAll('input[name="ends_on"]').forEach((r) => r.addEventListener('change', () => {
+            cal.hidden = !custom.checked;
+            if (custom.checked) draw(false);
+        }));
+        compose.querySelector('form').addEventListener('submit', (e) => {
+            if (custom.checked && !val.value) { e.preventDefault(); setFoot('Pick the last day it shows.', true); grid.querySelector('.ann-cal-day:not(:disabled)')?.focus(); }
+        });
+    }
 
     const banner = document.querySelector('[data-ann-banner]');
     const dataEl = document.getElementById('annData');
