@@ -146,6 +146,8 @@ html.dark .dt-banner[data-kind=nudge]{color:#f1f5f9;background:rgba(15,23,42,.96
 html.dark .dt-banner[data-kind=team]{color:#a7f3d0;background:#064e3b}
 @keyframes dt-banner{0%{opacity:0;transform:translateY(-18px) scale(.96)}8%{opacity:1;transform:none}85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
 .dt-conf{position:fixed;top:-14px;z-index:69;width:9px;height:14px;border-radius:2px;pointer-events:none;animation:dt-fall var(--dur) cubic-bezier(.25,.6,.45,1) var(--delay) forwards}
+.dt-conf.dt-conf-still{opacity:0;animation:dt-still var(--dur) ease-in-out var(--delay) forwards}
+@keyframes dt-still{20%,70%{opacity:1}100%{opacity:0}}
 @keyframes dt-fall{0%{opacity:1;transform:translate3d(0,0,0) rotate(0)}100%{opacity:0;transform:translate3d(var(--drift),105vh,0) rotate(var(--spin))}}
 @media (prefers-reduced-motion: reduce){.dt-banner{animation-name:dt-fade}@keyframes dt-fade{0%,100%{opacity:0}8%,85%{opacity:1}}}
 #dt-btn.dt-pop{animation:dt-pop .6s cubic-bezier(.34,1.56,.64,1)}
@@ -678,23 +680,32 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
     }
 
     // Confetti falling across the whole screen for ~2.5 s.
-    function confetti(gold = false) {
-        if (reduceMotion) return;
-        const colors = gold
+    // gold: true (150%/200%), 'fire' (125% On fire, 2026-12-04), or false (100%).
+    // Length grows with the tier (2026-12-04): pieces start over `spread`
+    // seconds and each falls 1.6–3 s, so the burst lasts about spread + 3 s —
+    // 3.5 s by default (100%/125%), 4.5 s at 150%, 6 s at 200%.
+    // Reduce motion on (2026-12-04): still shown, but the pieces fade in and
+    // out where they are — no falling or spinning — so nobody misses it
+    // (office PCs often have Windows animations turned off).
+    function confetti(gold = false, { pieces = 110, spread = 0.5 } = {}) {
+        const colors = gold === 'fire'
+            ? ['#ef4444', '#f97316', '#f59e0b', '#fb923c', '#dc2626', '#fde047']
+            : gold
             ? ['#f59e0b', '#facc15', '#fde047', '#eab308', '#fbbf24', '#ffffff']
             : ['#10b981', '#14b8a6', '#f59e0b', '#f97316', '#6366f1', '#ec4899', '#facc15'];
-        for (let i = 0; i < 110; i++) {
+        for (let i = 0; i < pieces; i++) {
             const c = document.createElement('span');
-            c.className = 'dt-conf';
+            c.className = reduceMotion ? 'dt-conf dt-conf-still' : 'dt-conf';
+            if (reduceMotion) c.style.top = `${Math.random() * 70}vh`;
             c.style.left = `${Math.random() * 100}vw`;
             c.style.background = colors[i % colors.length];
             c.style.setProperty('--dur', `${1.6 + Math.random() * 1.4}s`);
-            c.style.setProperty('--delay', `${Math.random() * 0.5}s`);
+            c.style.setProperty('--delay', `${Math.random() * spread}s`);
             c.style.setProperty('--drift', `${(Math.random() - 0.5) * 220}px`);
             c.style.setProperty('--spin', `${(Math.random() - 0.5) * 1440}deg`);
             if (i % 3 === 0) { c.style.width = '7px'; c.style.height = '7px'; c.style.borderRadius = '50%'; }
             document.body.appendChild(c);
-            setTimeout(() => c.remove(), 3600);
+            setTimeout(() => c.remove(), (spread + 3.1) * 1000);
         }
     }
 
@@ -711,6 +722,19 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
         if (level <= done || away()) return 0;
         try { localStorage.setItem(MS_KEY, String(level)); } catch (e) { /* private mode */ }
 
+        // Jumped past the target in one update (e.g. 90% → 130%, 2026-12-04):
+        // play the 100% moment first (confetti, "You hit" banner, gift box),
+        // then the tier she landed on once that confetti has fallen.
+        if (level > 100 && done < 100) {
+            celebrate(100, t);
+            setTimeout(() => celebrate(level, t), 3800);
+            return level;
+        }
+        celebrate(level, t);
+        return level;
+    }
+
+    function celebrate(level, t) {
         if (level === 50) {
             banner('nudge', 'Halfway there 💪', `${peso(t.remaining)} to go for today's target`);
         } else if (level === 75) {
@@ -730,18 +754,17 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
             if (pick) setTimeout(() => open(), 900);
         } else if (level === 125) {
             pop(0);
+            confetti('fire');
             banner('fire', '🔥 On fire!', `125% of today's target: ${peso(t.achieved)} so far · next: ⚡ Beast mode`);
         } else if (level === 150) {
             pop(0);
-            confetti(true);
+            confetti(true, { pieces: 150, spread: 1.5 });
             banner('gold', '⚡ Beast mode!', `150% of today's target: ${peso(t.achieved)} so far · next: 👑 Legend`);
         } else if (level === 200) {
             pop(0);
-            confetti(true);
+            confetti(true, { pieces: 200, spread: 3 });
             banner('legend', '👑 LEGEND!', `200% of today's target: ${peso(t.achieved)} today`);
         }
-
-        return level;
     }
 
     // Admins: a TSA picked (or changed) a reward (2026-12-02). One banner per
