@@ -189,6 +189,9 @@
     .ann-chip span { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 13px; font-weight: 700; cursor: pointer; }
     .ann-chip input:checked + span { background: var(--primary-dark); border-color: var(--primary-dark); color: #ffffff; }
     .ann-chip input:focus-visible + span { outline: 3px solid color-mix(in srgb, var(--primary) 70%, transparent); outline-offset: 2px; }
+    .ann-dialog input.ann-date { display: block; margin-top: 10px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; color-scheme: light; }
+    html.dark .ann-dialog input.ann-date { color-scheme: dark; }
+    .ann-dialog input.ann-date[hidden] { display: none; }
     .ann-hint { margin-right: auto; font-size: 13px; color: var(--muted); }
     .ann-post { border: 0; border-radius: 12px; height: 44px; padding: 0 22px; background: var(--ink); color: var(--surface); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
     .ann-live { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -645,7 +648,9 @@
                     @foreach([['Today', today()], ['3 days', today()->addDays(2)], ['1 week', today()->addDays(6)], ['No end date', null]] as [$whenLabel, $whenDate])
                     <label class="ann-chip"><input type="radio" name="ends_on" value="{{ $whenDate?->toDateString() }}" @checked($loop->first)><span>{{ $whenLabel }}</span></label>
                     @endforeach
+                    <label class="ann-chip"><input type="radio" name="ends_on" value="custom" data-ann-custom><span>Pick date</span></label>
                 </div>
+                <input type="date" class="ann-date" name="ends_on_custom" min="{{ today()->toDateString() }}" aria-label="Show until this date" data-ann-date hidden>
             </fieldset>
             <div class="ann-d-actions"><span class="ann-hint">Shows as a banner for everyone</span><button type="submit" class="ann-post">Post</button></div>
         </form>
@@ -1250,6 +1255,14 @@
         openDlg(compose);
         compose.querySelector('#annTitleInput')?.focus();
     });
+    // "Pick date" (2026-12-04): shows a date box; required only while chosen.
+    const customDate = compose?.querySelector('[data-ann-date]');
+    compose?.querySelectorAll('input[name="ends_on"]').forEach((r) => r.addEventListener('change', () => {
+        const on = compose.querySelector('[data-ann-custom]').checked;
+        customDate.hidden = !on;
+        customDate.required = on;
+        if (on) { customDate.focus(); try { customDate.showPicker(); } catch (_) {} }
+    }));
 
     const banner = document.querySelector('[data-ann-banner]');
     const dataEl = document.getElementById('annData');

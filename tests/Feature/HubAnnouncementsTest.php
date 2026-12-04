@@ -47,6 +47,19 @@ class HubAnnouncementsTest extends TestCase
         $this->get(route('hub'))->assertSee('Showing now')->assertSee('No end date');
     }
 
+    public function test_pick_date_uses_the_chosen_day(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $day = today()->addDays(20)->toDateString();
+        $this->post(route('hub.announcements.store'), ['title' => 'Year end', 'ends_on' => 'custom', 'ends_on_custom' => $day])->assertRedirect(route('hub'));
+        $this->assertSame($day, Announcement::where('title', 'Year end')->first()->ends_on->toDateString());
+
+        $this->post(route('hub.announcements.store'), ['title' => 'No day', 'ends_on' => 'custom', 'ends_on_custom' => ''])->assertSessionHasErrors('ends_on');
+        $this->post(route('hub.announcements.store'), ['title' => 'Past', 'ends_on' => 'custom', 'ends_on_custom' => today()->subDay()->toDateString()])->assertSessionHasErrors('ends_on');
+        $this->assertSame(1, Announcement::count());
+        $this->get(route('hub'))->assertSee('Pick date')->assertSee('name="ends_on_custom"', false);
+    }
+
     public function test_no_banner_when_nothing_is_showing(): void
     {
         $this->actingAs(User::factory()->normal()->create())->get(route('hub'))->assertOk()->assertDontSee('class="ann-banner"', false);

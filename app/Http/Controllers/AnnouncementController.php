@@ -11,6 +11,11 @@ class AnnouncementController extends Controller
 {
     public function store(Request $request)
     {
+        // "Pick date" chip (2026-12-04): the date comes from its own box.
+        if ($request->input('ends_on') === 'custom') {
+            $request->merge(['ends_on' => $request->input('ends_on_custom')]);
+            $request->validate(['ends_on' => ['required']], ['ends_on.required' => 'Pick the last day to show it.']);
+        }
         $data = $request->validate([
             'title'     => ['required', 'string', 'max:120'],
             'body'      => ['nullable', 'string', 'max:2000'],
