@@ -340,6 +340,7 @@
     @include('partials.page-nav')
 </head>
 <body class="flex h-screen overflow-hidden bg-slate-100 dark:bg-slate-950">
+@include('partials.announcement-bar')
 
 {{-- Toast notifications — populated by window.showToast() (resources/js/app.js).
      z-[70]: above the sidebar (z-50) and its mobile backdrop (z-40), so a toast

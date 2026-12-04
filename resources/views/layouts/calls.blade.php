@@ -203,6 +203,7 @@
     @include('partials.sidebar-rail-head')
 </head>
 <body class="flex h-screen overflow-hidden bg-canvas dark:bg-slate-950" data-notifications-url="{{ auth()->check() ? route('calls.notifications.counts') : '' }}">
+@include('partials.announcement-bar')
 
 {{-- Mobile-only backdrop, shown behind the sidebar while it's open as an
      overlay drawer (explicit follow-up request, 2026-09-05: "i want you to

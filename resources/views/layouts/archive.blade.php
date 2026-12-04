@@ -33,6 +33,7 @@
     @include('partials.sidebar-rail-head')
 </head>
 <body class="flex h-screen overflow-hidden bg-canvas dark:bg-slate-950 text-ink dark:text-slate-100">
+@include('partials.announcement-bar')
 
 @php
     // 3 plain groups (2026-11-21: was 5 sections for 11 links)

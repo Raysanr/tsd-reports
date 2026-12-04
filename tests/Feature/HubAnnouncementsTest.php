@@ -20,7 +20,7 @@ class HubAnnouncementsTest extends TestCase
         ])->assertRedirect(route('hub'));
 
         $this->actingAs(User::factory()->normal()->create())->get(route('hub'))->assertOk()
-            ->assertSee('New product launch')->assertSee('class="ann-banner"', false)->assertSee('"important":true', false)
+            ->assertSee('New product launch')->assertSee('class="anb" id="anb"', false)->assertSee('"important":true', false)
             ->assertDontSee('ann-bell" data-ann-compose', false)->assertDontSee('class="ann-remove"', false);
         $this->actingAs($admin)->get(route('hub'))->assertSee('ann-bell" data-ann-compose', false)->assertSee('class="ann-remove"', false);
     }
@@ -60,9 +60,20 @@ class HubAnnouncementsTest extends TestCase
         $this->get(route('hub'))->assertSee('Pick date')->assertSee('name="ends_on_custom"', false);
     }
 
+    public function test_the_bar_shows_on_module_pages_too_for_every_role(): void
+    {
+        Announcement::create(['title' => 'Team huddle at 2 PM', 'body' => 'Bring your follow-ups.']);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        foreach (['dashboard', 'calls.dashboard', 'hub.users'] as $route) {
+            $this->actingAs($admin)->get(route($route))->assertOk()
+                ->assertSee('class="anb" id="anb"', false)->assertSee('Team huddle at 2 PM');
+        }
+    }
+
     public function test_no_banner_when_nothing_is_showing(): void
     {
-        $this->actingAs(User::factory()->normal()->create())->get(route('hub'))->assertOk()->assertDontSee('class="ann-banner"', false);
+        $this->actingAs(User::factory()->normal()->create())->get(route('hub'))->assertOk()->assertDontSee('class="anb" id="anb"', false);
     }
 
     public function test_normal_users_cannot_post_or_remove(): void

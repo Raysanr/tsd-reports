@@ -32,6 +32,7 @@
     @include('partials.sidebar-rail-head')
 </head>
 <body class="flex h-screen overflow-hidden bg-canvas dark:bg-slate-950">
+@include('partials.announcement-bar')
 
 <div id="sidebarBackdrop" class="hidden fixed inset-0 bg-black/50 z-40 md:hidden"></div>
 
