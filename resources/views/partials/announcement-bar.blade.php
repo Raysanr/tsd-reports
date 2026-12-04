@@ -94,8 +94,9 @@
     try { items = JSON.parse(document.getElementById('anbData').textContent || '[]'); } catch (_) {}
     const KEY = 'hub.ackAnnouncements';
     const load = (k) => { try { return (JSON.parse(localStorage.getItem(k) || '[]') || []).map(String); } catch (_) { return []; } };
-    // Ones hidden or opened on the old Hub board count as seen.
-    const acked = [...new Set([...load(KEY), ...load('hub.hiddenAnnouncements'), ...load('hub.readAnnouncements')])];
+    // Only X / "Got it" in this bar counts (2026-12-04: opening one on the
+    // old Hub board no longer hides it here).
+    const acked = load(KEY);
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(acked.slice(-300))); } catch (_) {} };
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const q = (s) => bar.querySelector(s);
