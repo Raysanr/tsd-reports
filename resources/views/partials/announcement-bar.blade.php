@@ -2,6 +2,8 @@
      page (Hub and every module, all roles) while an announcement is showing
      and this person hasn't dismissed it. X / "Got it" dismisses it in this
      browser and moves to the next one; "Read more" opens the full text.
+     Important ones have no X: they stay until they end or are removed
+     (2026-12-04); arrows step through when there are several.
      Self-contained (inline CSS + JS, no Vite bundle) so app.js pages,
      calls.js pages and the Hub all get it. Include right after <body>.
      Admins post and remove announcements from the Hub's megaphone icon. --}}
@@ -30,7 +32,10 @@
     .anb-icon { width: 28px; height: 28px; flex: none; border-radius: 999px; background: var(--anb-accent); color: #ffffff;
         display: inline-flex; align-items: center; justify-content: center; }
     .anb-badge { flex: none; padding: 2px 7px; border-radius: 6px; background: #f43f5e; color: #ffffff; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-    .anb-badge[hidden], .anb-count[hidden] { display: none; }
+    .anb-badge[hidden], .anb-count[hidden], .anb-nav[hidden], .anb-x[hidden] { display: none; }
+    .anb-nav { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+    .anb-step { width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: #94a3b8; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .anb-step:hover { background: rgba(255,255,255,.08); color: #ffffff; }
     .anb-text { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #cbd5e1; }
     .anb-text b { margin-right: 6px; color: #ffffff; font-weight: 700; }
     .anb-text.anb-swap { animation: anb-swap .26s ease-out both; }
@@ -42,7 +47,7 @@
         cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
     .anb-x:hover { background: rgba(255,255,255,.08); color: #ffffff; }
     .anb :focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
-    @media (max-width: 640px) { .anb { gap: 8px; padding-left: 10px; } .anb-count, .anb-badge, .anb-text span { display: none; } }
+    @media (max-width: 640px) { .anb { gap: 8px; padding-left: 10px; } .anb-badge, .anb-text span { display: none; } }
     @keyframes anb-in { from { transform: translateY(-100%); } }
     @keyframes anb-swap { from { opacity: 0; transform: translateY(-4px); } }
 
@@ -75,7 +80,11 @@
     <span class="anb-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg></span>
     <span class="anb-badge" data-anb-important hidden>Important</span>
     <p class="anb-text" data-anb-text><b data-anb-title></b><span data-anb-preview></span></p>
-    <span class="anb-count" data-anb-count hidden></span>
+    <span class="anb-nav" data-anb-nav hidden>
+        <button type="button" class="anb-step" data-anb-step="-1" aria-label="Previous announcement"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <span class="anb-count" data-anb-count></span>
+        <button type="button" class="anb-step" data-anb-step="1" aria-label="Next announcement"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </span>
     <button type="button" class="anb-more" data-anb-more>Read more</button>
     <button type="button" class="anb-x" data-anb-ok aria-label="Got it, hide this announcement" title="Got it"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
@@ -101,17 +110,21 @@
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const q = (s) => bar.querySelector(s);
     let current = null;
+    let idx = 0;
 
+    // Important ones can't be dismissed, so they always stay in the list.
     const render = (swap) => {
-        const left = items.filter((a) => !acked.includes(String(a.id)));
-        current = left[0] || null;
-        if (!current) return false;
+        const left = items.filter((a) => a.important || !acked.includes(String(a.id)));
+        if (!left.length) { current = null; return false; }
+        idx = (idx + left.length) % left.length;
+        current = left[idx];
         q('[data-anb-title]').textContent = current.title;
         q('[data-anb-preview]').textContent = current.preview;
         q('[data-anb-important]').hidden = !current.important;
-        const c = q('[data-anb-count]');
-        c.hidden = left.length < 2;
-        c.textContent = '1 of ' + left.length;
+        q('[data-anb-ok]').hidden = current.important;
+        q('[data-anb-nav]').hidden = left.length < 2;
+        q('[data-anb-count]').textContent = (idx + 1) + ' of ' + left.length;
+        dlg.querySelector('[data-anb-rok]').textContent = current.important ? 'Close' : 'Got it';
         if (swap && smooth) { const t = q('[data-anb-text]'); t.classList.remove('anb-swap'); void t.offsetWidth; t.classList.add('anb-swap'); }
         return true;
     };
@@ -126,7 +139,7 @@
         bar.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-100%)' }], { duration: 220, easing: 'ease-in' }).onfinish = done;
     };
     const ack = () => {
-        if (!current) return;
+        if (!current || current.important) return;
         acked.push(String(current.id));
         save();
         if (!render(true)) hideBar();
@@ -139,6 +152,7 @@
         setTimeout(done, 180);
     };
     q('[data-anb-ok]').addEventListener('click', ack);
+    bar.querySelectorAll('[data-anb-step]').forEach((b) => b.addEventListener('click', () => { idx += Number(b.dataset.anbStep); render(true); }));
     q('[data-anb-more]').addEventListener('click', () => {
         if (!current) return;
         dlg.querySelector('[data-anb-meta]').textContent = current.meta;
@@ -149,7 +163,7 @@
         dlg.classList.remove('is-closing');
         dlg.showModal();
     });
-    dlg.querySelector('[data-anb-rok]').addEventListener('click', () => closeDlg(ack));
+    dlg.querySelector('[data-anb-rok]').addEventListener('click', () => closeDlg(current && current.important ? null : ack));
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeDlg(); });
     dlg.addEventListener('click', (e) => {
         if (e.target.closest('[data-anb-close]')) { closeDlg(); return; }
