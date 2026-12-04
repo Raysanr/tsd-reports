@@ -139,64 +139,70 @@
         font-size: clamp(34px, 4.4vw, 58px); line-height: 1; letter-spacing: -0.04em;
     }
     .intro > p { flex: 0 1 400px; margin: 0; font-size: 17px; line-height: 1.55; color: var(--muted); }
-    /* Announcements board (2026-11-23) */
-    .ann { margin: 0 0 24px; padding: 6px 8px 8px; border-radius: 20px; background: var(--surface); box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 0 0 1px var(--line); }
-    .ann-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 8px 6px 12px; }
-    .ann-icon { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--primary-dark); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; }
-    .ann-head h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--ink); }
-    .ann-new { font-size: 13px; font-weight: 700; color: var(--primary-dark); }
-    html.dark .ann-new { color: var(--primary); }
-    .ann-add { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; height: 36px; padding: 0 14px; background: var(--ink); color: var(--surface); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-    .ann-flash { margin: 2px 12px 6px; font-size: 13px; color: #047857; }
-    .ann-empty { margin: 2px 12px 8px; font-size: 14px; color: var(--muted); }
-    .ann-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-    /* Minimal rows (2026-12-02): one line each, click to open */
-    .ann-item { display: flex; align-items: flex-start; gap: 2px; border-top: 1px solid var(--line); border-radius: 12px; transition: background .15s; }
-    .ann-item:hover { background: color-mix(in srgb, var(--primary) 6%, var(--surface)); }
-    .ann-item details { flex: 1; min-width: 0; }
-    .ann-item summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 8px 0 12px; cursor: pointer; border-radius: 12px; }
-    .ann-item summary::-webkit-details-marker { display: none; }
-    .ann-item summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-    .ann-dot { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--line); }
-    .ann-item.is-unread .ann-dot { background: var(--primary); animation: ann-pulse 1.8s ease-out infinite; }
-    @keyframes ann-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-    @media (prefers-reduced-motion: reduce) { .ann-item.is-unread .ann-dot { animation: none; } }
-    .ann-title { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 800; color: var(--ink); }
+    /* Announcements (2026-12-04): admins post from the megaphone icon in the
+       top bar; everyone sees each new one as a one-line banner until "Got it". */
+    .ann-bell { position: relative; }
+    .ann-bell .ann-plus { position: absolute; right: 7px; bottom: 8px; width: 12px; height: 12px; border-radius: 50%; background: var(--primary-dark); color: #ffffff; box-shadow: 0 0 0 2px var(--surface); display: inline-flex; align-items: center; justify-content: center; }
+    .ann-bell .ann-plus svg { width: 8px; height: 8px; }
+    .ann-flash { margin: 16px 8px 0; font-size: 13px; font-weight: 600; color: #047857; }
+    html.dark .ann-flash { color: #34d399; }
+    .ann-banner { display: flex; align-items: center; gap: 12px; margin: 16px 0 0; min-height: 60px; padding: 10px 12px 10px 14px; border-radius: 16px; overflow: hidden; background: color-mix(in srgb, var(--primary) 10%, var(--surface)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 24%, var(--line)); animation: ann-in .38s cubic-bezier(.22,1,.36,1) both; }
+    .ann-banner[hidden] { display: none; }
+    .ann-b-icon { width: 32px; height: 32px; flex: none; border-radius: 10px; background: var(--primary-dark); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; }
+    .ann-b-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--muted); }
+    .ann-b-text b { margin-right: 8px; color: var(--ink); font-weight: 800; }
     .ann-badge { flex: none; padding: 2px 8px; border-radius: 6px; background: var(--primary-dark); color: #ffffff; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
-    .ann-preview { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--muted); }
-    .ann-until { flex: none; font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; }
-    .ann-chev { flex: none; color: var(--muted); transition: transform .2s; }
-    .ann-item details[open]:not(.is-closing) .ann-chev { transform: rotate(180deg); }
-    .ann-item details[open]:not(.is-closing) .ann-preview { visibility: hidden; }
-    .ann-full { padding: 0 16px 14px 33px; overflow: hidden; }
-    .ann-text { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink); white-space: pre-line; }
-    .ann-meta { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
-    .ann-actions { display: flex; gap: 2px; flex-shrink: 0; padding: 6px 6px 0 0; }
-    .ann-actions form { margin: 0; }
-    .ann-hide, .ann-remove { width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-    .ann-hide:hover { color: var(--ink); background: var(--line); }
-    .ann-remove { color: #b91c1c; }
+    .ann-b-count { flex: none; font-size: 13px; color: var(--muted); white-space: nowrap; }
+    .ann-b-more { flex: none; height: 40px; padding: 0 6px; border: 0; background: transparent; color: var(--primary-dark); font-size: 14px; font-weight: 700; cursor: pointer; }
+    html.dark .ann-b-more { color: var(--primary); }
+    .ann-b-more:hover { text-decoration: underline; }
+    .ann-ok { flex: none; height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--primary-dark); color: #ffffff; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .ann-ok:hover { filter: brightness(1.12); }
+    .ann-b-swap { animation: ann-swap .28s ease-out both; }
+    @keyframes ann-in { from { opacity: 0; transform: translateY(-8px); } }
+    @keyframes ann-swap { from { opacity: 0; transform: translateY(-4px); } }
+    @media (max-width: 640px) { .ann-banner { flex-wrap: wrap; } .ann-b-text { flex: 1 1 calc(100% - 44px); } .ann-b-count { margin-left: 44px; margin-right: auto; } }
+    .ann-dialog { width: min(480px, calc(100vw - 32px)); border: 0; border-radius: 20px; padding: 24px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 60px -18px rgba(15,23,42,.35); }
+    .ann-dialog[open] { animation: ann-pop-in .32s cubic-bezier(.22,1,.36,1) both; }
+    .ann-dialog[open]::backdrop { background: rgba(15,23,42,.38); animation: ann-fade-in .22s ease-out both; }
+    .ann-dialog.is-closing { animation: ann-pop-out .18s ease-in both; }
+    .ann-dialog.is-closing::backdrop { animation: ann-fade-out .18s ease-in both; }
+    @keyframes ann-pop-in { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+    @keyframes ann-pop-out { to { opacity: 0; transform: translateY(8px) scale(.97); } }
+    @keyframes ann-fade-in { from { opacity: 0; } }
+    @keyframes ann-fade-out { to { opacity: 0; } }
+    .ann-d-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .ann-d-head h3 { margin: 0; font-size: 18px; font-weight: 800; }
+    .ann-d-meta { font-size: 13px; color: var(--muted); }
+    .ann-x { margin: -8px -10px -8px auto; width: 40px; height: 40px; flex: none; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .ann-x:hover { background: var(--surface-2); color: var(--ink); }
+    .ann-read h2 { margin: 4px 0 10px; font-size: 24px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; }
+    .ann-text { margin: 0; max-height: 50vh; overflow-y: auto; font-size: 16px; line-height: 1.65; color: var(--ink-2); white-space: pre-line; }
+    .ann-d-actions { display: flex; align-items: center; gap: 10px; margin-top: 20px; }
+    .ann-lbl, .ann-when legend { display: block; margin: 12px 0 6px; padding: 0; font-size: 13px; font-weight: 700; }
+    .ann-when { margin: 0; padding: 0; border: 0; }
+    .ann-dialog input[type=text], .ann-dialog textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; }
+    .ann-dialog textarea { resize: vertical; }
+    .ann-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ann-chip { position: relative; }
+    .ann-chip input { position: absolute; opacity: 0; pointer-events: none; }
+    .ann-chip span { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 13px; font-weight: 700; cursor: pointer; }
+    .ann-chip input:checked + span { background: var(--primary-dark); border-color: var(--primary-dark); color: #ffffff; }
+    .ann-chip input:focus-visible + span { outline: 3px solid color-mix(in srgb, var(--primary) 70%, transparent); outline-offset: 2px; }
+    .ann-hint { margin-right: auto; font-size: 13px; color: var(--muted); }
+    .ann-post { border: 0; border-radius: 12px; height: 44px; padding: 0 22px; background: var(--ink); color: var(--surface); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .ann-live { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .ann-live h4 { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+    .ann-live ul { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; }
+    .ann-live li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+    .ann-live-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+    .ann-live small { flex: none; font-size: 12px; color: var(--muted); }
+    .ann-live form { margin: 0; }
+    .ann-remove { width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: #b91c1c; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
     .ann-remove:hover { background: #fee2e2; }
-    /* Hidden for me (2026-12-02): greyed, sunk to the bottom, eye icon to undo */
-    .ann-item.is-hidden details { opacity: .5; }
-    .ann-item.is-hidden .ann-dot { background: var(--line); animation: none; }
-    .ann-item.is-hidden .ann-badge { background: var(--muted); }
-    .ann-hidden-tag { display: none; flex: none; padding: 2px 8px; border-radius: 6px; background: var(--line); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
-    .ann-item.is-hidden .ann-hidden-tag { display: inline-block; }
-    .ann-hide .ann-ico-show, .ann-item.is-hidden .ann-hide .ann-ico-hide { display: none; }
-    .ann-item.is-hidden .ann-hide .ann-ico-show { display: block; }
-    .ann-item.is-hidden .ann-hide { color: var(--ink); }
-    @media (max-width: 640px) { .ann-preview { display: none; } .ann-title { max-width: none; flex: 1; } }
-    .ann-dialog { width: min(480px, calc(100vw - 32px)); border: 0; border-radius: 20px; padding: 22px; background: var(--surface); color: var(--ink); }
-    .ann-dialog::backdrop { background: rgba(15,23,42,.45); }
-    .ann-dialog h3 { margin: 0 0 12px; font-size: 18px; }
-    .ann-dialog label { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 600; }
-    .ann-dialog input:not([type=checkbox]), .ann-dialog textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; }
-    .ann-dialog .ann-check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
-    .ann-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
-    .ann-cancel, .ann-post { border: 0; border-radius: 999px; padding: 10px 18px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-    .ann-cancel { background: var(--bg); color: var(--ink); }
-    .ann-post { background: var(--ink); color: var(--surface); }
+    html.dark .ann-remove { color: #f87171; }
+    html.dark .ann-remove:hover { background: rgba(248,113,113,.15); }
+    @media (prefers-reduced-motion: reduce) { .ann-banner, .ann-b-swap, .ann-dialog[open], .ann-dialog[open]::backdrop, .ann-dialog.is-closing, .ann-dialog.is-closing::backdrop { animation: none; } }
     .alert {
         margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; font-size: 14px; font-weight: 600;
         background: rgba(225, 29, 72, 0.12); color: #e11d48;
@@ -534,6 +540,17 @@
 </head>
 <body>
 @php
+    // Announcements (2026-12-04): showing ones, newest first, important on top.
+    $canAnnounce = (bool) auth()->user()?->isAtLeastAdmin();
+    $announcements = \App\Models\Announcement::showing()->with('author')->orderByDesc('important')->latest()->limit(10)->get();
+    $annItems = $announcements->map(fn ($a) => [
+        'id' => $a->id,
+        'title' => $a->title,
+        'body' => (string) $a->body,
+        'preview' => \Illuminate\Support\Str::squish((string) $a->body),
+        'important' => (bool) $a->important,
+        'meta' => ($a->ends_on ? 'Ends ' . $a->ends_on->format('M j') . ' · ' : '') . 'Posted by ' . ($a->author?->name ?? 'Admin') . ' · ' . $a->created_at->diffForHumans(),
+    ])->values();
     $arrowSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M8 7h9v9"/></svg>';
     // Partners — each runs its own Railway deployment (separate repo,
     // database and login); this only links out. Every role sees it
@@ -570,6 +587,12 @@
             </div>
         </div>
         @endif
+        @if($canAnnounce)
+        <button type="button" class="nav-btn icon-btn ann-bell" data-ann-compose aria-haspopup="dialog" aria-label="Post an announcement" title="Post an announcement">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+            <span class="ann-plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+        </button>
+        @endif
         <button type="button" id="themeToggle" class="nav-btn icon-btn theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">
             <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
             <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
@@ -586,6 +609,66 @@
 </header>
 
 <main class="wrap">
+    {{-- Announcements (2026-12-04): one-line banner for everyone until they
+         press "Got it" (remembered in their browser); "Read more" opens it. --}}
+    @if(session('success'))<p class="ann-flash" role="status">{{ session('success') }}</p>@endif
+    @if($announcements->isNotEmpty())
+    <section class="ann-banner" data-ann-banner aria-label="Announcement" aria-live="polite" hidden>
+        <span class="ann-b-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg></span>
+        <span class="ann-badge" data-ann-important hidden>Important</span>
+        <span class="ann-b-text" data-ann-text><b data-ann-title>{{ $announcements->first()->title }}</b><span data-ann-preview>{{ \Illuminate\Support\Str::squish((string) $announcements->first()->body) }}</span></span>
+        <span class="ann-b-count" data-ann-count hidden></span>
+        <button type="button" class="ann-b-more" data-ann-more>Read more</button>
+        <button type="button" class="ann-ok" data-ann-ok>Got it</button>
+    </section>
+    <script id="annData" type="application/json">@json($annItems)</script>
+    <dialog id="annRead" class="ann-dialog ann-read" aria-labelledby="annReadTitle">
+        <div class="ann-d-head"><span class="ann-d-meta" data-ann-meta></span><button type="button" class="ann-x" data-ann-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <h2 id="annReadTitle" data-ann-rtitle></h2>
+        <p class="ann-text" data-ann-rbody></p>
+        <div class="ann-d-actions"><button type="button" class="ann-ok" data-ann-rok>Got it</button></div>
+    </dialog>
+    @endif
+
+    @if($canAnnounce)
+    <dialog id="annDialog" class="ann-dialog" aria-labelledby="annDialogTitle">
+        <form method="POST" action="{{ route('hub.announcements.store') }}">
+            @csrf
+            <div class="ann-d-head"><h3 id="annDialogTitle">Post an announcement</h3><button type="button" class="ann-x" data-ann-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+            <label class="ann-lbl" for="annTitleInput">Title</label>
+            <input id="annTitleInput" type="text" name="title" required maxlength="120" placeholder="e.g. Team huddle at 2 PM">
+            <label class="ann-lbl" for="annBodyInput">Message</label>
+            <textarea id="annBodyInput" name="body" rows="4" maxlength="2000" placeholder="What should everyone know?"></textarea>
+            <fieldset class="ann-when">
+                <legend>Show until</legend>
+                <div class="ann-chips">
+                    @foreach([['Today', today()], ['3 days', today()->addDays(2)], ['1 week', today()->addDays(6)], ['No end date', null]] as [$whenLabel, $whenDate])
+                    <label class="ann-chip"><input type="radio" name="ends_on" value="{{ $whenDate?->toDateString() }}" @checked($loop->first)><span>{{ $whenLabel }}</span></label>
+                    @endforeach
+                </div>
+            </fieldset>
+            <div class="ann-d-actions"><span class="ann-hint">Shows as a banner for everyone</span><button type="submit" class="ann-post">Post</button></div>
+        </form>
+        @if($announcements->isNotEmpty())
+        <div class="ann-live">
+            <h4>Showing now</h4>
+            <ul>
+                @foreach($announcements as $a)
+                <li>
+                    <span class="ann-live-title">{{ $a->title }}</span>
+                    <small>{{ $a->ends_on ? 'Ends ' . $a->ends_on->format('M j') : 'No end date' }}</small>
+                    <form method="POST" action="{{ route('hub.announcements.destroy', $a) }}" onsubmit="return confirm('Remove this announcement for everyone?')">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="ann-remove" title="Remove for everyone" aria-label="Remove “{{ $a->title }}” for everyone"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
+                    </form>
+                </li>
+                @endforeach
+            </ul>
+        </div>
+        @endif
+    </dialog>
+    @endif
+
     @php
         $hour = now()->hour; // app timezone: Asia/Manila
         $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
@@ -603,80 +686,6 @@
 
     @if(session('error'))
     <p role="alert" class="alert">{{ session('error') }}</p>
-    @endif
-
-    {{-- Announcements board (2026-11-23): admins post, everyone reads. Each
-         person can hide one for themselves (remembered in their browser). --}}
-    @php
-        $announcements = \App\Models\Announcement::showing()->with('author')->orderByDesc('important')->latest()->limit(6)->get();
-        $canAnnounce = (bool) auth()->user()?->isAtLeastAdmin();
-    @endphp
-    @if($announcements->isNotEmpty() || $canAnnounce)
-    <section class="ann" aria-labelledby="annTitle">
-        <div class="ann-head">
-            <span class="ann-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span>
-            <h2 id="annTitle">Announcements</h2>
-            <span class="ann-new" data-ann-new hidden></span>
-            @if($canAnnounce)
-            <button type="button" class="ann-add" onclick="document.getElementById('annDialog').showModal()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Post</button>
-            @endif
-        </div>
-        @if(session('success'))<p class="ann-flash" role="status">{{ session('success') }}</p>@endif
-        @if($announcements->isEmpty())
-            <p class="ann-empty">No announcements right now. Post one to tell the whole team something.</p>
-        @else
-        <ul class="ann-list">
-            @foreach($announcements as $a)
-            <li class="ann-item" data-ann="{{ $a->id }}">
-                <details data-ann-details>
-                    <summary>
-                        <span class="ann-dot" aria-hidden="true"></span>
-                        <span class="ann-title">{{ $a->title }}</span>
-                        @if($a->important)<span class="ann-badge">Important</span>@endif
-                        <span class="ann-preview">{{ \Illuminate\Support\Str::squish((string) $a->body) }}</span>
-                        <span class="ann-hidden-tag">Hidden</span>
-                        @if($a->ends_on)<span class="ann-until">Until {{ $a->ends_on->format('M j') }}</span>@endif
-                        <svg class="ann-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                    </summary>
-                    <div class="ann-full">
-                        @if($a->body)<p class="ann-text">{{ $a->body }}</p>@endif
-                        <p class="ann-meta">Posted by {{ $a->author?->name ?? 'Admin' }} · {{ $a->created_at->diffForHumans() }}@if($a->ends_on) · until {{ $a->ends_on->format('M j') }}@endif</p>
-                    </div>
-                </details>
-                <div class="ann-actions">
-                    <button type="button" class="ann-hide" data-ann-hide="{{ $a->id }}" title="Hide this for me" aria-pressed="false" aria-label="Hide “{{ $a->title }}” for me"><svg class="ann-ico-hide" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a12.8 12.8 0 0 1-2.6 3.6"/><path d="M6.4 6.4C4.2 7.8 2.7 9.9 2 12c1 2.5 5 7 10 7a9.6 9.6 0 0 0 5.6-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><svg class="ann-ico-show" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
-                    @if($canAnnounce)
-                    <form method="POST" action="{{ route('hub.announcements.destroy', $a) }}" onsubmit="return confirm('Remove this announcement for everyone?')">
-                        @csrf @method('DELETE')
-                        <button type="submit" class="ann-remove" title="Remove for everyone" aria-label="Remove “{{ $a->title }}” for everyone"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
-                    </form>
-                    @endif
-                </div>
-            </li>
-            @endforeach
-        </ul>
-        @endif
-    </section>
-
-    @if($canAnnounce)
-    <dialog id="annDialog" class="ann-dialog" aria-labelledby="annDialogTitle">
-        <form method="POST" action="{{ route('hub.announcements.store') }}">
-            @csrf
-            <h3 id="annDialogTitle">Post an announcement</h3>
-            <label for="annTitleInput">Title *</label>
-            <input id="annTitleInput" name="title" required maxlength="120" placeholder="e.g. New product launch on Monday">
-            <label for="annBodyInput">Message</label>
-            <textarea id="annBodyInput" name="body" rows="4" maxlength="2000" placeholder="Details the team should know"></textarea>
-            <label for="annEndsInput">Show until (optional)</label>
-            <input id="annEndsInput" type="date" name="ends_on" min="{{ today()->toDateString() }}">
-            <label class="ann-check"><input type="checkbox" name="important" value="1"> Mark as important (shown first, highlighted)</label>
-            <div class="ann-dialog-actions">
-                <button type="button" class="ann-cancel" onclick="this.closest('dialog').close()">Cancel</button>
-                <button type="submit" class="ann-post">Post</button>
-            </div>
-        </form>
-    </dialog>
-    @endif
     @endif
 
     <div class="hub-split">
@@ -1214,91 +1223,90 @@
 })();
 </script>
 <script>
-// Announcements: "Hide" is per person, remembered in this browser (2026-11-23)
+// Announcements (2026-12-04): each new one shows as a banner until this
+// person presses "Got it" (remembered in this browser). Admins post from
+// the megaphone icon. Pop-ups open and close smoothly.
 (function () {
-    const KEY = 'hub.hiddenAnnouncements';
-    const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (_) { return []; } };
-    const write = (ids) => { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (_) {} };
-    // Hidden ones stay listed, greyed and moved below the others; the eye
-    // icon shows them again (2026-12-02).
-    const list = document.querySelector('.ann-list');
-    const rows = list ? [...list.querySelectorAll('[data-ann]')] : [];
-    const apply = () => {
-        const hidden = read();
-        const visible = [], hid = [];
-        rows.forEach((li) => {
-            const h = hidden.includes(li.dataset.ann);
-            li.classList.toggle('is-hidden', h);
-            const b = li.querySelector('[data-ann-hide]');
-            const t = li.querySelector('.ann-title')?.textContent || 'this';
-            if (b) {
-                b.setAttribute('aria-pressed', h ? 'true' : 'false');
-                b.title = h ? 'Show this again' : 'Hide this for me';
-                b.setAttribute('aria-label', (h ? 'Show “' : 'Hide “') + t + (h ? '” again' : '” for me'));
-            }
-            (h ? hid : visible).push(li);
-        });
-        [...visible, ...hid].forEach((li) => list.appendChild(li));
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const openDlg = (d) => { if (!d) return; d.classList.remove('is-closing'); d.showModal(); };
+    const closeDlg = (d, then) => {
+        if (!d || !d.open || d.classList.contains('is-closing')) return;
+        const done = () => { d.close(); d.classList.remove('is-closing'); if (then) then(); };
+        if (!smooth) { done(); return; }
+        d.classList.add('is-closing');
+        setTimeout(done, 180);
     };
-    // New-post dot (2026-12-02): pulses until opened, remembered in this browser.
-    const READ_KEY = 'hub.readAnnouncements';
-    const readSeen = () => { try { return JSON.parse(localStorage.getItem(READ_KEY) || '[]'); } catch (_) { return []; } };
-    const markUnread = () => {
-        const seen = readSeen();
-        let n = 0;
-        document.querySelectorAll('[data-ann]').forEach((li) => {
-            const unread = !seen.includes(li.dataset.ann);
-            li.classList.toggle('is-unread', unread);
-            if (unread && !li.classList.contains('is-hidden')) n++;
-        });
-        const label = document.querySelector('[data-ann-new]');
-        if (label) { label.hidden = n === 0; label.textContent = n + ' new'; }
-    };
-    // Smooth open/close (2026-12-02): animate the full text's height and fade.
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document.querySelectorAll('[data-ann-details]').forEach((d) => {
-        const summary = d.querySelector('summary');
-        const body = d.querySelector('.ann-full');
-        if (!summary || !body || !smooth) return;
-        summary.addEventListener('click', (e) => {
-            e.preventDefault();
-            if (d.dataset.animating) return;
-            d.dataset.animating = '1';
-            const opening = !d.open;
-            if (opening) d.open = true;
-            const h = body.scrollHeight;
-            const anim = body.animate(
-                opening
-                    ? [{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }]
-                    : [{ height: h + 'px', opacity: 1 }, { height: '0px', opacity: 0 }],
-                { duration: 240, easing: 'cubic-bezier(.22,1,.36,1)' }
-            );
-            if (!opening) d.classList.add('is-closing');
-            anim.onfinish = () => {
-                if (!opening) { d.open = false; d.classList.remove('is-closing'); }
-                delete d.dataset.animating;
-            };
+    document.querySelectorAll('.ann-dialog').forEach((d) => {
+        d.addEventListener('cancel', (e) => { e.preventDefault(); closeDlg(d); });
+        d.addEventListener('click', (e) => {
+            if (e.target.closest('[data-ann-close]')) { closeDlg(d); return; }
+            if (e.target !== d) return;
+            const r = d.getBoundingClientRect();
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDlg(d);
         });
     });
-    document.querySelectorAll('[data-ann-details]').forEach((d) => d.addEventListener('toggle', () => {
-        if (!d.open) return;
-        const id = d.closest('[data-ann]').dataset.ann;
-        const seen = readSeen();
-        if (!seen.includes(id)) { try { localStorage.setItem(READ_KEY, JSON.stringify([...seen, id].slice(-200))); } catch (_) {} }
-        markUnread();
-    }));
-    document.addEventListener('click', (e) => {
-        const hide = e.target.closest('[data-ann-hide]');
-        if (hide) {
-            const id = hide.dataset.annHide;
-            const ids = read();
-            write(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
-            apply();
+    const compose = document.getElementById('annDialog');
+    document.querySelector('[data-ann-compose]')?.addEventListener('click', () => {
+        openDlg(compose);
+        compose.querySelector('#annTitleInput')?.focus();
+    });
+
+    const banner = document.querySelector('[data-ann-banner]');
+    const dataEl = document.getElementById('annData');
+    if (!banner || !dataEl) return;
+    let items = [];
+    try { items = JSON.parse(dataEl.textContent || '[]'); } catch (_) {}
+    const KEY = 'hub.ackAnnouncements';
+    const load = (k) => { try { return (JSON.parse(localStorage.getItem(k) || '[]') || []).map(String); } catch (_) { return []; } };
+    // Ones already hidden or opened on the old board count as seen.
+    const acked = [...new Set([...load(KEY), ...load('hub.hiddenAnnouncements'), ...load('hub.readAnnouncements')])];
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(acked.slice(-300))); } catch (_) {} };
+    const q = (sel) => banner.querySelector(sel);
+    const read = document.getElementById('annRead');
+    let current = null;
+
+    const render = (swap) => {
+        const left = items.filter((a) => !acked.includes(String(a.id)));
+        current = left[0] || null;
+        if (!current) return false;
+        q('[data-ann-title]').textContent = current.title;
+        q('[data-ann-preview]').textContent = current.preview;
+        q('[data-ann-important]').hidden = !current.important;
+        const c = q('[data-ann-count]');
+        c.hidden = left.length < 2;
+        c.textContent = '1 of ' + left.length;
+        if (swap && smooth) {
+            const t = q('[data-ann-text]');
+            t.classList.remove('ann-b-swap'); void t.offsetWidth; t.classList.add('ann-b-swap');
         }
-        markUnread();
+        return true;
+    };
+    const ack = () => {
+        if (!current) return;
+        acked.push(String(current.id));
+        save();
+        if (render(true)) return;
+        if (!smooth) { banner.hidden = true; return; }
+        const h = banner.offsetHeight + 'px';
+        banner.animate(
+            [{ height: h, minHeight: h, opacity: 1, marginTop: '16px' },
+             { height: '0px', minHeight: '0px', opacity: 0, marginTop: '0px', paddingTop: '0px', paddingBottom: '0px' }],
+            { duration: 240, easing: 'ease-in' }
+        ).onfinish = () => { banner.hidden = true; };
+    };
+
+    if (render(false)) banner.hidden = false;
+    q('[data-ann-ok]').addEventListener('click', ack);
+    q('[data-ann-more]').addEventListener('click', () => {
+        if (!current || !read) return;
+        read.querySelector('[data-ann-meta]').textContent = current.meta;
+        read.querySelector('[data-ann-rtitle]').textContent = current.title;
+        const b = read.querySelector('[data-ann-rbody]');
+        b.textContent = current.body;
+        b.hidden = !current.body;
+        openDlg(read);
     });
-    apply();
-    markUnread();
+    read?.querySelector('[data-ann-rok]').addEventListener('click', () => closeDlg(read, ack));
 })();
 </script>
 </body>
