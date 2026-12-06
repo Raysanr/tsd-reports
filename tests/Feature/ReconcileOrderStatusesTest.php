@@ -1100,6 +1100,29 @@ class ReconcileOrderStatusesTest extends TestCase
         $this->assertSame(1, (int) Setting::get('order_status_reconcile_last_corrected'));
     }
 
+    /** 2026-12-06: the tag repair runs alone every 5 minutes, so a slow
+     *  earlier pass can't keep a TSA's name tag ("Caroline") off Pancake. */
+    public function test_tags_only_re_applies_a_missing_tag_without_the_other_passes(): void
+    {
+        Order::factory()->create(['pancake_order_id' => '1403102', 'app_added_tags' => ['Caroline']]);
+        $tagsOnOrder = [];
+        Http::fake([
+            'pos.pages.fm/api/v1/shops/*/orders/tags*' => Http::response(['data' => [['id' => 77, 'name' => 'Caroline']]], 200),
+            'pos.pages.fm/api/v1/shops/*/orders/1403102*' => function ($request) use (&$tagsOnOrder) {
+                if ($request->method() === 'PUT') {
+                    $tagsOnOrder = $request['tags'] ?? [];
+                }
+                return Http::response(['data' => ['id' => 1403102, 'tags' => $tagsOnOrder]], 200);
+            },
+        ]);
+
+        $this->artisan('pancake:reconcile-statuses', ['--tags-only' => true])->assertSuccessful();
+
+        Http::assertSent(fn ($r) => $r->method() === 'PUT' && collect($r['tags'])->pluck('name')->contains('Caroline'));
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/orders?'));
+        $this->assertNull(Setting::get('order_status_reconcile_last_run'));
+    }
+
     public function test_does_not_re_apply_a_tracked_tag_that_is_still_present(): void
     {
         Order::factory()->create([

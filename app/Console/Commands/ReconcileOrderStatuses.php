@@ -56,7 +56,8 @@ class ReconcileOrderStatuses extends Command
     protected $signature = 'pancake:reconcile-statuses
         {--days=30 : How many past days to check, from today backward}
         {--from= : Explicit start date (Y-m-d) — overrides --days when given}
-        {--to= : Explicit end date (Y-m-d), only used with --from — defaults to today}';
+        {--to= : Explicit end date (Y-m-d), only used with --from — defaults to today}
+        {--tags-only : Only re-add tags this app wrote that are missing in Pancake}';
     protected $description = 'Correct local orders whose status is stale because Pancake canceled/deleted them after syncing, or whose upsell tag is stale because the add-on item was removed';
 
     public function handle(): int
@@ -67,6 +68,20 @@ class ReconcileOrderStatuses extends Command
         if (empty($apiKey) || empty($shopId)) {
             $this->error('API key or shop ID not configured.');
             return self::FAILURE;
+        }
+
+        // Tag repair on its own short schedule (TSA feedback 2026-12-06):
+        // as the last pass of the full run it never ran from Dec 4, because
+        // the stale-upsell pass now outlasts the 9½-minute cap and the run is
+        // killed first. TSA name tags queued while an order was being edited
+        // (e.g. Carol's "Caroline") never reached Pancake, so other TSAs took
+        // those orders as unclaimed.
+        if ($this->option('tags-only')) {
+            [$checked, $corrected] = $this->reconcileVanishedAppTags(app(\App\Support\PancakeOrderTagApi::class));
+            Log::info('pancake:reconcile-statuses --tags-only', ['checked' => $checked, 'corrected' => $corrected]);
+            $this->info("Tags: checked {$checked}, re-added on {$corrected}.");
+
+            return self::SUCCESS;
         }
 
         // --from (Sync Health's "Fix Now" date-range picker, 2026-08-10) takes

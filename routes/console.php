@@ -112,6 +112,11 @@ Schedule::command(LinkSeparateParcelOrders::class)->hourly()->withoutOverlapping
 // gap between runs; 10 still gives comfortable headroom.
 Schedule::command(ReconcileOrderStatuses::class)->everyFifteenMinutes()->withoutOverlapping(10);
 
+// Tag repair alone, every 5 minutes (2026-12-06): a missing TSA name tag
+// lets another TSA take the order in Pancake, so it can't wait behind the
+// full run's slow passes above.
+Schedule::command(ReconcileOrderStatuses::class, ['--tags-only'])->everyFiveMinutes()->withoutOverlapping(10);
+
 // Self-heals real upsell tags Pancake's own API silently drops on a brand-
 // new tag attachment — a confirmed, external Pancake-side bug (root-caused
 // 2026-09-18, still reproducing live 2026-09-21: 16 orders lost their

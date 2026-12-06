@@ -266,6 +266,63 @@ class SyncPancakeLeadsTest extends TestCase
         $this->assertDatabaseMissing('leads', ['pancake_order_id' => '9002']);
     }
 
+    /** 2026-12-06: Carol tags "Caroline", Kath tags "KATH" — aliases, not
+     *  tsa_keys. An order arriving with one is claimed too. */
+    public function test_an_order_carrying_a_tsas_alias_tag_is_left_alone(): void
+    {
+        TsaShift::where('tsa_key', 'Mariel')->first()->update(['tag_keywords' => 'MARIEL,YEL']);
+        $this->fakePancake([[
+            'id' => 9003, 'bill_full_name' => 'Alias Claimed',
+            'tags' => [['id' => 1, 'name' => 'Yel ']],
+            'items' => [['variation_info' => ['name' => 'Sinuxyl']]],
+            'inserted_at' => now()->toIso8601String(),
+        ]]);
+
+        Artisan::call('pancake:sync-leads');
+
+        $this->assertDatabaseMissing('leads', ['pancake_order_id' => '9003']);
+    }
+
+    /** TSA feedback 2026-12-06 (#1402947, #1403063): a TSA tags the order in
+     *  Pancake after the lead was pulled in. An undialed lead moves to her;
+     *  one already dialed stays; a tag this app wrote itself is no claim. */
+    public function test_a_tsa_tag_added_in_pancake_later_moves_an_undialed_lead_to_her(): void
+    {
+        $base = fn (int $id, array $tags = []) => [
+            'id' => $id, 'bill_full_name' => 'Juan', 'bill_phone_number' => '0917123' . $id,
+            'tags' => $tags, 'items' => [['variation_info' => ['name' => 'Sinuxyl']]],
+            'inserted_at' => now()->toIso8601String(), 'customer' => [],
+        ];
+        $orders = [$base(9301), $base(9302), $base(9303)];
+        Http::fake(['pos.pages.fm/api/v1/shops/*/orders?*' => function () use (&$orders) {
+            return Http::response(['data' => $orders], 200);
+        }]);
+        Artisan::call('pancake:sync-leads');
+
+        $mariel = TsaShift::where('tsa_key', 'Mariel')->first();
+        $mariel->update(['tag_keywords' => 'MARIEL,YEL']);
+        $leads = Lead::whereIn('pancake_order_id', ['9301', '9302', '9303'])->get()->keyBy('pancake_order_id');
+        Lead::whereIn('id', $leads->pluck('id'))->update(['tsa_id' => TsaShift::where('tsa_key', 'Gemma')->value('id')]);
+        $leads['9302']->update(['dialed_at' => now()]);
+        Order::create(['pancake_order_id' => '9303', 'product' => 'Sinuxyl', 'team' => 'SH Naturals',
+            'pancake_created_at' => now(), 'app_added_tags' => ['YEL']]);
+        // Gemma's name tag was queued for 9301 — must not be re-added later.
+        Order::create(['pancake_order_id' => '9301', 'product' => 'Sinuxyl', 'team' => 'SH Naturals',
+            'pancake_created_at' => now(), 'app_added_tags' => ['Gemma', 'SINUXYL']]);
+
+        $orders = [$base(9301, [['id' => 5, 'name' => 'YEL']]), $base(9302, [['id' => 5, 'name' => 'YEL']]), $base(9303, [['id' => 5, 'name' => 'YEL']])];
+        Artisan::call('pancake:sync-leads');
+
+        $moved = Lead::where('pancake_order_id', '9301')->first();
+        $this->assertSame($mariel->id, $moved->tsa_id);
+        $this->assertSame('assigned', $moved->status);
+        $this->assertTrue(LeadActivity::where('lead_id', $moved->id)->where('description', 'like', 'Tagged in Pancake by Mariel%')->exists());
+        $this->assertSame(['SINUXYL'], Order::where('pancake_order_id', '9301')->first()->app_added_tags);
+
+        $this->assertNotSame($mariel->id, Lead::where('pancake_order_id', '9302')->first()->tsa_id);
+        $this->assertNotSame($mariel->id, Lead::where('pancake_order_id', '9303')->first()->tsa_id);
+    }
+
     /**
      * Explicit report, 2026-09-19: "is it possible that can be not
      * distribute the leads that is duplicated from logistics? like from AJ

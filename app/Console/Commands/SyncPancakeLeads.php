@@ -146,7 +146,12 @@ class SyncPancakeLeads extends Command
             return self::FAILURE;
         }
 
-        $tsaKeys  = TsaShift::pluck('tsa_key')->map(fn ($k) => strtoupper($k))->all();
+        // Every name a TSA's tag can carry in Pancake: tsa_key plus each
+        // tag_keywords alias (2026-12-06: Carol tags orders "Caroline", Kath
+        // tags "KATH" — neither is a tsa_key, so a claim made under an alias
+        // was never recognized).
+        $tsaTagMap = self::tsaTagMap();
+        $tsaKeys   = array_keys($tsaTagMap);
         $products = Product::all();
 
         // Stamps/clears round_robin_states.roster_available_since for every
@@ -261,6 +266,7 @@ class SyncPancakeLeads extends Command
                         && LeadCallResults::refreshIfChanged($existing, $raw, app(PancakeOrderTagApi::class))) {
                         $resultRefreshes++;
                     }
+                    $this->moveToPancakeTagger($existing, $raw, $tsaTagMap);
                     $this->backfillCallbackFromTags($existing, $raw);
                     $this->backfillUnansweredDispositionFromTags($existing, $raw);
                     $this->pullBackIfMarkedHighRts($existing, $raw);
@@ -268,7 +274,7 @@ class SyncPancakeLeads extends Command
                     continue;
                 }
 
-                $tagNames = collect($raw['tags'] ?? [])->pluck('name')->filter()->map(fn ($t) => strtoupper($t));
+                $tagNames = collect($raw['tags'] ?? [])->pluck('name')->filter()->map(fn ($t) => strtoupper(trim($t)));
 
                 // Someone (a TSA, an admin) already claimed this in Pancake
                 // directly — not this tool's lead to hand out.
@@ -589,6 +595,76 @@ class SyncPancakeLeads extends Command
      * keyword anymore, the callback is cleared, same as it would be if a
      * TSA had logged a real Outcome on it.
      */
+    /** Upper-cased tag name => TSA, for tsa_key and every tag_keywords
+     *  alias. A name two TSAs share is left out: it can't say who. */
+    public static function tsaTagMap(): array
+    {
+        $map = [];
+        $shared = [];
+        foreach (TsaShift::all() as $tsa) {
+            $names = collect([$tsa->tsa_key, ...$tsa->tag_keywords_array])
+                ->map(fn ($n) => strtoupper(trim((string) $n)))->filter()->unique();
+            foreach ($names as $name) {
+                if (isset($map[$name]) && $map[$name]->id !== $tsa->id) {
+                    $shared[$name] = true;
+                }
+                $map[$name] ??= $tsa;
+            }
+        }
+
+        return array_diff_key($map, $shared);
+    }
+
+    /**
+     * A TSA tagged the order in Pancake after the lead was pulled in
+     * (TSA feedback 2026-12-06): Carol tagged #1402947 "Caroline" at 12:49,
+     * yet auto-call gave it to Gemma at 13:39; Kath worked six Sinuxyl
+     * orders in Pancake that the Call Tracker still listed under Carol.
+     * The tag is the claim, so the lead moves to that TSA, and auto-call and
+     * round-robin stop handing it out.
+     *
+     * Only while nobody has dialed or logged a call on it in the Call
+     * Tracker; after that it stays with whoever called. Tags this app wrote
+     * itself (Order::app_added_tags, e.g. a previous owner's name tag) are
+     * not a claim. Nothing happens when tags of two different TSAs point
+     * elsewhere, or when the owner's own hand-added tag is also there.
+     */
+    private function moveToPancakeTagger(Lead $lead, array $raw, array $tsaTagMap): void
+    {
+        if ($lead->dialed_at || $lead->called_at || $lead->status === 'called' || $lead->high_rts) {
+            return;
+        }
+
+        $order = Order::where('pancake_order_id', $lead->pancake_order_id)->first();
+        $appAdded = collect($order?->app_added_tags ?? [])->map(fn ($t) => strtoupper(trim((string) $t)));
+
+        $claimers = collect($raw['tags'] ?? [])->pluck('name')->filter()
+            ->map(fn ($t) => strtoupper(trim((string) $t)))
+            ->reject(fn ($t) => $appAdded->contains($t))
+            ->map(fn ($t) => $tsaTagMap[$t] ?? null)->filter()
+            ->unique('id')->values();
+
+        if ($claimers->count() !== 1 || $claimers->first()->id === $lead->tsa_id) {
+            return;
+        }
+
+        $tsa = $claimers->first();
+        $fromLabel = $lead->tsa?->display_name ?? 'Unassigned';
+
+        // The previous owner's name tag, if this app queued it, must not be
+        // re-added by the tag repair (ReconcileOrderStatuses --tags-only)
+        // onto an order someone else now owns.
+        if ($order && $lead->tsa) {
+            foreach ([$lead->tsa->tsa_key, ...$lead->tsa->tag_keywords_array] as $alias) {
+                $order->untrackAppAddedTag((string) $alias);
+            }
+        }
+
+        $lead->update(['tsa_id' => $tsa->id, 'assigned_at' => now(), 'status' => 'assigned']);
+        $lead->unsetRelation('tsa');
+        LeadActivity::log($lead, 'assigned', "Tagged in Pancake by {$tsa->display_name} — moved from {$fromLabel} so nobody else calls it.");
+    }
+
     /** HIGH RTS added in Pancake AFTER the lead was already handed out —
      *  real order #1385832 (2026-10-29): assigned 21:18, the seller's
      *  "HIGH RTS" note landed the same minute, just after. Flag it and, if
