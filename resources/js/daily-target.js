@@ -115,6 +115,39 @@ html.dark .dt-rw-given{color:#34d399}
 .dt-rw-list.dt-reveal .dt-rw-opt{animation:dt-rise .45s cubic-bezier(.22,1,.36,1) both}
 .dt-rw-list.dt-reveal .dt-rw-opt:nth-child(2){animation-delay:.06s}.dt-rw-list.dt-reveal .dt-rw-opt:nth-child(3){animation-delay:.12s}.dt-rw-list.dt-reveal .dt-rw-opt:nth-child(n+4){animation-delay:.18s}
 @keyframes dt-rise{from{opacity:0;transform:translateY(16px) scale(.97)}to{transform:none}}
+/* Streak gift (2026-12-07: "gift box too for the streak ... more premium"):
+   an obsidian-and-gold box on its own dark tile — turning gold rays, foil
+   shimmer, a jewel on the bow, the streak's days on a gold seal, rising gold
+   dust; opens with a bigger gold burst and a flash. */
+.dt-sgift-wrap{position:relative;display:flex;justify-content:center;margin-top:2px;padding:14px 10px 12px;border-radius:18px;overflow:hidden;isolation:isolate;
+    background:radial-gradient(120% 90% at 50% 30%,#3b2557 0%,#1a1029 55%,#0b0712 100%);
+    box-shadow:inset 0 0 0 1px rgba(245,197,66,.45),inset 0 1px 0 rgba(255,236,170,.25),0 12px 28px -14px rgba(76,29,149,.7)}
+.dt-sgift-wrap::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(115deg,transparent 30%,rgba(255,236,170,.14) 45%,transparent 60%);
+    background-size:250% 100%;animation:dt-sweep 3.6s ease-in-out infinite}
+@keyframes dt-sweep{0%{background-position:120% 0}60%,100%{background-position:-120% 0}}
+.dt-sgift-wrap .dt-dust{position:absolute;bottom:-6px;width:3px;height:3px;border-radius:50%;background:#fde68a;box-shadow:0 0 6px 1px rgba(253,230,138,.8);opacity:0;animation:dt-dust 4s linear infinite}
+@keyframes dt-dust{0%{opacity:0;transform:translateY(0)}15%{opacity:.9}100%{opacity:0;transform:translateY(-190px)}}
+.dt-sgift-btn{all:unset;box-sizing:border-box;position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 14px;border-radius:16px;cursor:pointer}
+.dt-sgift-btn:focus-visible{box-shadow:0 0 0 3px #f5c542}
+.dt-sgift-btn .dt-sg-tag{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+    color:#1a1029;background:linear-gradient(90deg,#b8860b,#fde68a 45%,#f5c542 60%,#b8860b)}
+.dt-sgift-btn b{font-size:14.5px;font-weight:800;letter-spacing:.01em;background:linear-gradient(90deg,#f5c542,#fff4c2 50%,#f5c542);-webkit-background-clip:text;background-clip:text;color:transparent}
+.dt-sgift-btn small{font-size:11.5px;font-weight:600;color:rgba(253,230,138,.75)}
+.dt-sgift{width:128px;height:128px;overflow:visible;transform-origin:50% 88%;animation:dt-sfloat 3.2s ease-in-out infinite;filter:drop-shadow(0 14px 18px rgba(0,0,0,.55)) drop-shadow(0 0 14px rgba(245,197,66,.35))}
+@keyframes dt-sfloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(-1.5deg)}}
+.dt-sgift .dt-rays{transform-origin:50px 56px;animation:dt-spin 14s linear infinite}
+@keyframes dt-spin{to{transform:rotate(360deg)}}
+.dt-sgift .dt-sg-halo{transform-origin:50px 56px;animation:dt-glow 2.6s ease-in-out infinite}
+.dt-sgift .dt-sg-shine{animation:dt-shine 2.8s ease-in-out infinite}
+@keyframes dt-shine{0%,55%{transform:translateX(-70px)}85%,100%{transform:translateX(90px)}}
+.dt-sgift .dt-sg-gem{transform-box:fill-box;transform-origin:center;animation:dt-gem 2.2s ease-in-out infinite}
+@keyframes dt-gem{0%,100%{filter:brightness(1)}50%{filter:brightness(1.5)}}
+.dt-sgift-lid{transform-box:fill-box;transform-origin:50% 100%;transition:transform .7s cubic-bezier(.34,1.56,.64,1),opacity .55s ease}
+.dt-sgift-btn.is-opening .dt-sgift{animation:dt-pop .6s cubic-bezier(.34,1.56,.64,1)}
+.dt-sgift-btn.is-opening .dt-sgift-lid{transform:translate(-6px,-58px) rotate(-28deg);opacity:0}
+.dt-sgift-flash{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,rgba(255,244,194,.95),rgba(245,197,66,.35) 35%,transparent 65%);animation:dt-flash .7s ease-out forwards}
+@keyframes dt-flash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){.dt-sgift,.dt-sgift *,.dt-sgift-wrap::before,.dt-sgift-wrap .dt-dust{animation:none!important}}
 @media (prefers-reduced-motion: reduce){.dt-gift,.dt-gift .dt-glow,.dt-gift .dt-twinkle{animation:none}.dt-rw-list.dt-reveal .dt-rw-opt{animation:dt-fadein .3s both}@keyframes dt-fadein{from{opacity:0}}}
 .dt-group{margin:6px 0 0;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dt-muted)}.dt-group:first-child{margin-top:0}
 .dt-team div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--dt-fg)}
@@ -330,6 +363,44 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
             <circle cx="48.5" cy="32.5" r="1.6" fill="#fef3c7"></circle>
         </g>
     </svg>`;
+    // Premium streak gift (2026-12-07): obsidian box, gold foil, jewel bow, days on a gold seal.
+    const STREAK_GIFT_KEY = `dailyTarget.sgift.${root.dataset.tsa}.${DAY}`;
+    const streakGiftOpened = () => { try { return localStorage.getItem(STREAK_GIFT_KEY) === '1'; } catch (e) { return true; } };
+    const streakGiftSvg = (days) => {
+        const rays = Array.from({ length: 12 }, (_, i) => `<path d="M50 56 L${50 + 70 * Math.cos((i * 30 - 4) * Math.PI / 180)} ${56 + 70 * Math.sin((i * 30 - 4) * Math.PI / 180)} L${50 + 70 * Math.cos((i * 30 + 4) * Math.PI / 180)} ${56 + 70 * Math.sin((i * 30 + 4) * Math.PI / 180)}Z"/>`).join('');
+        return `<svg class="dt-sgift" viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+            <linearGradient id="dtsBox" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a2552"/><stop offset=".55" stop-color="#1c1030"/><stop offset="1" stop-color="#0b0614"/></linearGradient>
+            <linearGradient id="dtsLid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a2f68"/><stop offset="1" stop-color="#1c1030"/></linearGradient>
+            <linearGradient id="dtsGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset=".3" stop-color="#f5c542"/><stop offset=".55" stop-color="#b8860b"/><stop offset=".8" stop-color="#fde68a"/><stop offset="1" stop-color="#c9971c"/></linearGradient>
+            <linearGradient id="dtsGoldV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a87708"/><stop offset=".35" stop-color="#fde68a"/><stop offset=".5" stop-color="#fff8d6"/><stop offset=".7" stop-color="#e0ad2c"/><stop offset="1" stop-color="#a87708"/></linearGradient>
+            <radialGradient id="dtsHalo"><stop offset="0" stop-color="#fde68a" stop-opacity=".85"/><stop offset=".5" stop-color="#f5c542" stop-opacity=".3"/><stop offset="1" stop-color="#f5c542" stop-opacity="0"/></radialGradient>
+            <radialGradient id="dtsGem" cx=".35" cy=".3"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#fb7185"/><stop offset="1" stop-color="#9f1239"/></radialGradient>
+            <linearGradient id="dtsShine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+            <clipPath id="dtsClip"><rect x="17" y="48" width="66" height="43" rx="6"/></clipPath>
+        </defs>
+        <g class="dt-rays" fill="#f5c542" opacity=".16">${rays}</g>
+        <circle class="dt-sg-halo" cx="50" cy="56" r="44" fill="url(#dtsHalo)"></circle>
+        <rect x="17" y="48" width="66" height="43" rx="6" fill="url(#dtsBox)" stroke="url(#dtsGold)" stroke-width="1.6"></rect>
+        <rect x="45" y="48" width="10" height="43" fill="url(#dtsGoldV)"></rect>
+        <g clip-path="url(#dtsClip)"><rect class="dt-sg-shine" x="10" y="44" width="16" height="52" fill="url(#dtsShine)" transform="skewX(-18)"></rect></g>
+        <circle cx="50" cy="72" r="10.5" fill="#160b24" stroke="url(#dtsGold)" stroke-width="2"></circle>
+        <circle cx="50" cy="72" r="7.8" fill="none" stroke="#f5c542" stroke-width=".6" opacity=".7"></circle>
+        <text x="50" y="75.6" text-anchor="middle" font-size="${days >= 10 ? 8.5 : 10}" font-weight="800" fill="url(#dtsGold)" font-family="ui-sans-serif,system-ui,sans-serif">${days}</text>
+        <g class="dt-sgift-lid">
+            <rect x="12" y="35" width="76" height="16" rx="5" fill="url(#dtsLid)" stroke="url(#dtsGold)" stroke-width="1.6"></rect>
+            <rect x="44" y="35" width="12" height="16" fill="url(#dtsGoldV)"></rect>
+            <rect x="17" y="38" width="22" height="3" rx="1.5" fill="#fff" opacity=".16"></rect>
+            <path d="M50 35c-5-16-28-21-29-8-.7 8 15 9 29 8Z" fill="url(#dtsGold)" stroke="#8a6206" stroke-width=".7"></path>
+            <path d="M50 35c5-16 28-21 29-8 .7 8-15 9-29 8Z" fill="url(#dtsGold)" stroke="#8a6206" stroke-width=".7"></path>
+            <path d="M50 35c-3.5-9-16-13-18-7" fill="none" stroke="#fff4c2" stroke-width="1.3" stroke-linecap="round" opacity=".7"></path>
+            <path d="M50 35c3.5-9 16-13 18-7" fill="none" stroke="#fff4c2" stroke-width="1.3" stroke-linecap="round" opacity=".7"></path>
+            <path d="M45 38l-6 11 4-1 2 4 3-12Z" fill="url(#dtsGold)"></path><path d="M55 38l6 11-4-1-2 4-3-12Z" fill="url(#dtsGold)"></path>
+            <path class="dt-sg-gem" d="M50 28.5l5 5.5-5 6-5-6Z" fill="url(#dtsGem)" stroke="#fde68a" stroke-width="1"></path>
+        </g>
+        <g fill="#fde68a"><path d="M10 26l1.6 4 4 1.6-4 1.6L10 37l-1.6-3.8L4.5 31.6l3.9-1.6z" opacity=".9"/><path d="M91 40l1.2 3 3 1.2-3 1.2L91 48l-1.2-2.6L87 44.2l2.8-1.2z" opacity=".8"/><path d="M86 14l1 2.4 2.4 1-2.4 1L86 21l-1-2.6-2.4-1 2.4-1z" opacity=".7"/></g>
+    </svg>`;
+    };
     let updatedAt = null;
 
     // ── Position: side + vertical %, draggable, remembered ─────────────────
@@ -598,6 +669,12 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
             streak = !hit && n === 1
                 ? `<div class="dt-rw-tease">🔥 Hit today for your ${sk.days}-day streak reward!</div>`
                 : `<div class="dt-rw-tease">🔥 ${sk.days}-day streak reward: ${n} more day${n === 1 ? '' : 's'} on target</div>`;
+        } else if (sk && sk.reached && !sk.claim && (sk.options || []).length && !streakGiftOpened()) {
+            const n = sk.options.length;
+            const dust = Array.from({ length: 8 }, (_, i) => `<i class="dt-dust" style="left:${8 + i * 12}%;animation-delay:${(i * 0.55).toFixed(2)}s"></i>`).join('');
+            streak = `<div class="dt-sgift-wrap">${dust}<button type="button" class="dt-sgift-btn" data-sgift-open aria-label="Open your ${sk.days}-day streak gift">`
+                + `<span class="dt-sg-tag">🔥 ${sk.days}-day streak</span>${streakGiftSvg(sk.days)}<b>Tap to open your streak reward</b>`
+                + `<small>${n} reward${n === 1 ? '' : 's'} inside</small></button></div>`;
         } else if (sk && sk.reached) {
             const c = sk.claim;
             const given = !!c?.given;
@@ -612,15 +689,23 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
     }
 
     // Gift box: lid pops off with sparkles, then the choices rise out of it.
-    function openGift(btn) {
+    // streak = the premium streak gift: gold-only burst, twice the sparks, a flash.
+    function openGift(btn, streak = false) {
         if (btn.classList.contains('is-opening')) return;
         btn.classList.add('is-opening');
         if (!reduceMotion) {
-            const colors = ['#facc15', '#f59e0b', '#10b981', '#ec4899', '#6366f1', '#14b8a6'];
-            for (let i = 0; i < 18; i++) {
+            const colors = streak ? ['#fde68a', '#f5c542', '#fff4c2', '#e0ad2c', '#fb7185'] : ['#facc15', '#f59e0b', '#10b981', '#ec4899', '#6366f1', '#14b8a6'];
+            const count = streak ? 34 : 18;
+            if (streak) {
+                const flash = document.createElement('span');
+                flash.className = 'dt-sgift-flash';
+                btn.parentElement.appendChild(flash);
+                setTimeout(() => flash.remove(), 800);
+            }
+            for (let i = 0; i < count; i++) {
                 const sp = document.createElement('span');
-                const a = (Math.PI * 2 * i) / 18;
-                const d = 50 + Math.random() * 30;
+                const a = (Math.PI * 2 * i) / count;
+                const d = (streak ? 60 : 50) + Math.random() * (streak ? 50 : 30);
                 sp.className = 'dt-spark';
                 sp.style.background = colors[i % colors.length];
                 sp.style.setProperty('--x', `${Math.cos(a) * d}px`);
@@ -629,13 +714,15 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
                 setTimeout(() => sp.remove(), 1000);
             }
         }
-        try { localStorage.setItem(GIFT_KEY, '1'); } catch (e) { /* private mode */ }
-        setTimeout(() => { revealNext = true; renderRewards(); }, reduceMotion ? 0 : 560);
+        try { localStorage.setItem(streak ? STREAK_GIFT_KEY : GIFT_KEY, '1'); } catch (e) { /* private mode */ }
+        setTimeout(() => { revealNext = true; renderRewards(); }, reduceMotion ? 0 : (streak ? 720 : 560));
     }
 
     el.addEventListener('click', async (e) => {
         const gift = e.target.closest('[data-gift-open]');
         if (gift) { openGift(gift); return; }
+        const sgift = e.target.closest('[data-sgift-open]');
+        if (sgift) { openGift(sgift, true); return; }
         const opt = e.target.closest('[data-rw]');
         if (!opt || opt.disabled || !root.dataset.claimUrl) return;
         opt.disabled = true;
