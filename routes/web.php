@@ -284,6 +284,8 @@ Route::middleware(['auth', 'active', 'last-seen', 'guest-modules', 'normal-pages
             Route::get('/api/team-target', [\App\Http\Controllers\CallTracker\TsaStatusController::class, 'teamTarget'])->name('tsa-status.team-target');
             // Admin cheers (2026-12-03): cheer one TSA from the bubble's team card
             Route::post('/api/cheers', [\App\Http\Controllers\CallTracker\TsaCheerController::class, 'send'])->name('cheers.send');
+            // Partner cheers (2026-12-07): cheer a partner TSA from the Partners target card
+            Route::post('/api/partner-cheers', [\App\Http\Controllers\CallTracker\PartnerCheerController::class, 'send'])->name('partner-cheers.send');
             Route::get('/tsa-management', [\App\Http\Controllers\CallTracker\TsaManagementController::class, 'index'])->name('tsa-management');
             Route::post('/tsa-management', [\App\Http\Controllers\CallTracker\TsaManagementController::class, 'store'])->name('tsa-management.store');
             Route::get('/tsa-management/pos-users', [\App\Http\Controllers\CallTracker\TsaManagementController::class, 'searchPosUsers'])->name('tsa-management.pos-users');

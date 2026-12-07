@@ -210,7 +210,11 @@ class TsaStatusController extends Controller
         // ?dataset=partners (2026-12-01): Partners Data Management pages show
         // the partner TSAs' total against Partners Projections instead.
         if ($request->query('dataset') === 'partners') {
-            return response()->json(['target' => \App\Support\DataSet::onPartners(fn () => \App\Support\TsaDailyTarget::cachedTeamTotal())]);
+            return response()->json([
+                'target'     => \App\Support\DataSet::onPartners(fn () => \App\Support\TsaDailyTarget::cachedTeamTotal()),
+                // Partner cheers (2026-12-07): keyed by the card's partners-DB TSA ids.
+                'cheer_wait' => \App\Http\Controllers\CallTracker\PartnerCheerController::cooldownsFor(\Illuminate\Support\Facades\Auth::id()),
+            ]);
         }
 
         return response()->json([

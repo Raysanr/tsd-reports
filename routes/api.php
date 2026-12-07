@@ -28,3 +28,10 @@ Route::middleware([App\Http\Middleware\TelesalesApiToken::class . ':mc', 'thrott
 Route::get('/partner/v1/daily-target', App\Http\Controllers\Api\PartnerDailyTargetController::class)
     ->middleware([App\Http\Middleware\PartnerFeedToken::class, 'throttle:120,1'])
     ->name('api.partner.daily-target');
+
+// Partner cheers (2026-12-07): admins cheer partner TSAs from the Partners
+// target card; each partner app pulls its own and confirms them stored.
+Route::middleware([App\Http\Middleware\PartnerFeedToken::class, 'throttle:120,1'])->group(function () {
+    Route::get('/partner/v1/cheers', [App\Http\Controllers\CallTracker\PartnerCheerController::class, 'pending'])->name('api.partner.cheers');
+    Route::post('/partner/v1/cheers/ack', [App\Http\Controllers\CallTracker\PartnerCheerController::class, 'ack'])->name('api.partner.cheers.ack');
+});
