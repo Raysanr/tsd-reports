@@ -134,4 +134,73 @@ class TargetRewardsTest extends TestCase
         $this->actingAs($admin)->post(route('calls.target-rewards.given', TargetRewardClaim::firstOrFail()));
         $this->assertSame(0, TargetRewards::waitingCount());
     }
+
+    /** Streak rewards (2026-12-07): her streak before today, as streakBefore() would cache it. */
+    private function streakBefore(TsaShift $tsa, int $days): void
+    {
+        \Illuminate\Support\Facades\Cache::put("tsa_daily_target.streak.{$tsa->id}." . today()->toDateString(), $days, now()->endOfDay());
+    }
+
+    public function test_admins_add_streak_rewards_and_switch_each_kind_separately(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin)->post(route('calls.target-rewards.store'), ['name' => 'Free lunch', 'kind' => 'streak'])->assertSessionHasErrors('streak_days');
+        $this->actingAs($admin)->post(route('calls.target-rewards.store'), ['name' => 'Free lunch', 'kind' => 'streak', 'streak_days' => 3])->assertRedirect();
+        $reward = TargetReward::firstOrFail();
+        $this->assertSame(['streak', 3], [$reward->kind, $reward->streak_days]);
+
+        $this->actingAs($admin)->patch(route('calls.target-rewards.update', $reward), ['name' => 'Free lunch', 'streak_days' => 5])->assertRedirect();
+        $this->assertSame(['streak', 5], [$reward->fresh()->kind, $reward->fresh()->streak_days]);
+
+        $this->actingAs($admin)->postJson(route('calls.target-rewards.toggle'), ['enabled' => false, 'type' => 'streak'])->assertJson(['enabled' => false]);
+        $this->assertFalse(TargetRewards::streakEnabled());
+        $this->assertTrue(TargetRewards::enabled());
+        $this->actingAs($admin)->get(route('calls.target-rewards'))->assertOk()->assertSee('5-day streak')->assertSee('Add a streak reward');
+    }
+
+    public function test_streak_reward_is_teased_then_picked_on_the_day_it_is_reached_with_the_daily_one(): void
+    {
+        $tsa = TsaShift::where('team', 'SH Naturals')->firstOrFail();
+        $user = $this->tsaUser($tsa);
+        $tea = TargetReward::create(['name' => 'Milk tea']);
+        $lunch = TargetReward::create(['name' => 'Free lunch', 'kind' => 'streak', 'streak_days' => 3]);
+        $big = TargetReward::create(['name' => 'GCash', 'kind' => 'streak', 'streak_days' => 5]);
+        $this->streakBefore($tsa, 2);
+
+        $this->actingAs($user)->getJson(route('calls.tsa-status.own-target'))
+            ->assertJsonPath('rewards.streak.reached', false)->assertJsonPath('rewards.streak.days', 3)->assertJsonPath('rewards.streak.next.in', 1);
+
+        $this->hitTarget($tsa);
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->streakBefore($tsa, 2);
+        $this->actingAs($user)->getJson(route('calls.tsa-status.own-target'))
+            ->assertJsonPath('rewards.streak.reached', true)->assertJsonPath('rewards.streak.options.0.name', 'Free lunch');
+
+        $this->actingAs($user)->postJson(route('calls.target-rewards.claim'), ['reward_id' => $big->id, 'kind' => 'streak'])->assertStatus(422);
+        $this->actingAs($user)->postJson(route('calls.target-rewards.claim'), ['reward_id' => $lunch->id, 'kind' => 'streak'])
+            ->assertOk()->assertJsonPath('rewards.streak.claim.name', 'Free lunch');
+        $this->actingAs($user)->postJson(route('calls.target-rewards.claim'), ['reward_id' => $tea->id])
+            ->assertOk()->assertJsonPath('rewards.claim.name', 'Milk tea');
+        $this->assertSame(2, TargetRewardClaim::whereDate('claim_date', today())->count());
+        // A streak reward can't be picked as the daily one.
+        $this->actingAs($user)->postJson(route('calls.target-rewards.claim'), ['reward_id' => $lunch->id])->assertStatus(422);
+        $this->assertContains('🔥 3-day streak: Free lunch', array_column(TargetRewards::picksToday(), 'reward'));
+
+        \App\Models\Setting::set(TargetRewards::STREAK_ENABLED_KEY, '0');
+        $this->actingAs($user)->postJson(route('calls.target-rewards.claim'), ['reward_id' => $lunch->id, 'kind' => 'streak'])->assertStatus(422);
+        $this->actingAs($user)->getJson(route('calls.tsa-status.own-target'))->assertJsonPath('rewards.streak', null);
+    }
+
+    public function test_success_message_is_a_toast_and_remove_asks_in_a_modal(): void
+    {
+        $admin = $this->admin();
+        $reward = TargetReward::create(['name' => 'sefe']);
+        $this->actingAs($admin)->delete(route('calls.target-rewards.destroy', $reward));
+        $html = $this->actingAs($admin)->get(route('calls.target-rewards'))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'Removed “sefe”.'));
+        $this->assertStringContainsString('id="flashSuccess"', $html);
+
+        TargetReward::create(['name' => 'Milk tea']);
+        $this->actingAs($admin)->get(route('calls.target-rewards'))->assertSee('data-confirm-modal="Remove “Milk tea”?"', false)->assertDontSee('return confirm(', false);
+    }
 }

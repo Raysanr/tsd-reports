@@ -607,10 +607,11 @@
     </header>
 
     <main class="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-8">
+        {{-- Success shows as a side toast that slides in and out (2026-12-07:
+             "the removed is like popping in and out in the side only"), not
+             a banner on top of the page. Picked up by the script below. --}}
         @if(session('success'))
-        <div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-mono rounded-lg px-4 py-3">
-            {{ session('success') }}
-        </div>
+        <div id="flashSuccess" hidden data-message="{{ session('success') }}"></div>
         @endif
         @if(session('error') || $errors->any())
         <div class="mb-4 bg-red-50 border border-red-200 text-red-800 text-sm font-mono rounded-lg px-4 py-3">
@@ -662,5 +663,73 @@
 
 @stack('scripts')
 @include('partials.daily-target-bubble')
+{{-- Confirm modal (2026-12-07: "are you sure ... has modal too, not
+     localhost"): a form with data-confirm-modal="Question?" asks here instead
+     of the browser's confirm(). Optional data-confirm-detail (smaller line)
+     and data-confirm-ok (button label, default "Yes"). --}}
+<dialog id="confirmModal" aria-labelledby="confirmModalTitle" aria-describedby="confirmModalDetail"
+        class="m-auto w-[min(400px,calc(100vw-32px))] rounded-3xl p-0 bg-white dark:bg-slate-900 text-ink dark:text-slate-100 shadow-2xl backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm">
+    <div class="flex flex-col gap-4 p-6">
+        <div class="flex items-start gap-3">
+            <span class="w-10 h-10 shrink-0 rounded-xl bg-red-100 text-red-600 dark:bg-red-950/50 dark:text-red-400 flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v6m4-6v6"/></svg>
+            </span>
+            <div class="min-w-0 pt-0.5">
+                <h3 id="confirmModalTitle" class="text-base font-bold break-words"></h3>
+                <p id="confirmModalDetail" class="mt-1 text-sm text-slate-600 dark:text-slate-400"></p>
+            </div>
+        </div>
+        <div class="flex justify-end gap-2">
+            <button type="button" data-confirm-cancel class="h-11 px-5 rounded-xl text-sm font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">Cancel</button>
+            <button type="button" data-confirm-yes class="h-11 px-5 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 cursor-pointer">Yes</button>
+        </div>
+    </div>
+</dialog>
+<style>
+    #confirmModal[open]{animation:cm-in .18s cubic-bezier(.22,1,.36,1)}
+    #confirmModal[open]::backdrop{animation:cm-fade .18s ease-out}
+    @keyframes cm-in{from{opacity:0;transform:translateY(8px) scale(.97)}}
+    @keyframes cm-fade{from{opacity:0}}
+    @media (prefers-reduced-motion:reduce){#confirmModal[open],#confirmModal[open]::backdrop{animation:none}}
+</style>
+<script>
+(function () {
+    const dlg = document.getElementById('confirmModal');
+    let pending = null;
+    document.addEventListener('submit', (e) => {
+        const form = e.target.closest('form[data-confirm-modal]');
+        if (!form || form.dataset.confirmed === '1') return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        pending = form;
+        document.getElementById('confirmModalTitle').textContent = form.dataset.confirmModal;
+        const detail = document.getElementById('confirmModalDetail');
+        detail.textContent = form.dataset.confirmDetail || '';
+        detail.hidden = !form.dataset.confirmDetail;
+        dlg.querySelector('[data-confirm-yes]').textContent = form.dataset.confirmOk || 'Yes';
+        dlg.showModal();
+        dlg.querySelector('[data-confirm-cancel]').focus();
+    }, true);
+    dlg.querySelector('[data-confirm-cancel]').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // backdrop
+    dlg.addEventListener('close', () => { if (pending?.dataset.confirmed !== '1') pending = null; });
+    dlg.querySelector('[data-confirm-yes]').addEventListener('click', () => {
+        if (!pending) return;
+        const form = pending;
+        form.dataset.confirmed = '1';
+        dlg.close();
+        form.querySelector('[type="submit"]')?.setAttribute('disabled', '');
+        form.submit();
+    });
+
+    // Flash success → side toast (window.showToast from calls.js, a module,
+    // so it's ready by DOMContentLoaded).
+    const flash = document.getElementById('flashSuccess');
+    if (flash) {
+        const show = () => window.showToast?.(flash.dataset.message, 'success');
+        document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', show) : show();
+    }
+})();
+</script>
 </body>
 </html>

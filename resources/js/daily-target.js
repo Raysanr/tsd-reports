@@ -94,6 +94,7 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
 .dt-rw-txt b{display:block;font-size:13.5px;font-weight:700;line-height:1.25}
 .dt-rw-txt small{display:block;font-size:11.5px;opacity:.8;margin-top:1px}
 .dt-rw-side{flex:none;font-size:11px;font-weight:700;opacity:.85}
+.dt-sk{margin:12px 0;border-top:1px dashed var(--dt-line)}
 .dt-rw-given{margin-top:8px;padding:8px 12px;border-radius:12px;background:rgba(16,185,129,.14);color:#047857;font-size:12.5px;font-weight:700}
 html.dark .dt-rw-given{color:#34d399}
 .dt-gift-wrap{position:relative;display:flex;justify-content:center;padding:6px 0 2px}
@@ -565,29 +566,48 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
         const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
         const opts = rewards?.options || [];
         const claim = rewards?.claim || null;
-        if (TEAM || !rewards || (!opts.length && !claim)) { box.hidden = true; box.innerHTML = ''; return; }
+        const sk = rewards?.streak || null; // streak reward (2026-12-07)
+        const hasDaily = opts.length > 0 || !!claim;
+        if (TEAM || !rewards || (!hasDaily && !sk)) { box.hidden = true; box.innerHTML = ''; return; }
         box.hidden = false;
         const hit = !!state?.hit;
-        if (!hit) {
-            box.innerHTML = `<div class="dt-rw-tease">🎁 Hit your target to pick a reward (${opts.length} to choose from)</div>`;
-            return;
+
+        const list = (options, picked, kind) => `<div class="dt-rw-list">${options.map((o) => {
+            const isPicked = picked?.reward_id === o.id;
+            const side = isPicked ? '✓ Picked' : o.soldOut ? 'Taken' : (o.left !== null ? `${o.left} left` : '');
+            return `<button type="button" class="dt-rw-opt" data-rw="${o.id}" data-rw-kind="${kind}"${isPicked ? ' data-picked' : ''}${o.soldOut && !isPicked ? ' disabled' : ''}>`
+                + `<span class="dt-rw-txt"><b>${esc(o.name)}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span>`
+                + `<span class="dt-rw-side">${side}</span></button>`;
+        }).join('')}</div>`;
+
+        let daily = '';
+        if (hasDaily && !hit) {
+            daily = `<div class="dt-rw-tease">🎁 Hit your target to pick a reward (${opts.length} to choose from)</div>`;
+        } else if (hasDaily && !claim && opts.length && !giftOpened()) {
+            daily = `<div class="dt-gift-wrap"><button type="button" class="dt-gift-btn" data-gift-open aria-label="Open your reward gift">${GIFT_SVG}<b>Tap to open your reward</b><small>${opts.length} reward${opts.length === 1 ? '' : 's'} inside</small></button></div>`;
+        } else if (hasDaily) {
+            const given = !!claim?.given;
+            const head = given ? 'Your reward' : claim ? 'Your reward · tap to change' : '🎁 Pick your reward';
+            daily = `<div class="dt-rw-h">${head}${claim && !given ? '<span>until it’s given</span>' : ''}</div>`
+                + (given ? `<div class="dt-rw-given">✓ ${esc(claim.name)}, given. Enjoy!</div>` : list(opts, claim, 'daily'));
         }
-        const given = !!claim?.given;
-        if (!claim && opts.length && !giftOpened()) {
-            box.innerHTML = `<div class="dt-gift-wrap"><button type="button" class="dt-gift-btn" data-gift-open aria-label="Open your reward gift">${GIFT_SVG}<b>Tap to open your reward</b><small>${opts.length} reward${opts.length === 1 ? '' : 's'} inside</small></button></div>`;
-            if ('open' in el.dataset) fitCard();
-            return;
+
+        let streak = '';
+        if (sk && !sk.reached && sk.next) {
+            const n = sk.next.in;
+            streak = !hit && n === 1
+                ? `<div class="dt-rw-tease">🔥 Hit today for your ${sk.days}-day streak reward!</div>`
+                : `<div class="dt-rw-tease">🔥 ${sk.days}-day streak reward: ${n} more day${n === 1 ? '' : 's'} on target</div>`;
+        } else if (sk && sk.reached) {
+            const c = sk.claim;
+            const given = !!c?.given;
+            const head = given ? `🔥 Your ${sk.days}-day streak reward` : c ? `🔥 ${sk.days}-day streak reward · tap to change` : `🔥 ${sk.days}-day streak! Pick a streak reward`;
+            streak = `<div class="dt-rw-h">${head}</div>`
+                + (given ? `<div class="dt-rw-given">✓ ${esc(c.name)}, given. Enjoy!</div>` : list(sk.options || [], c, 'streak'));
         }
-        const head = given ? 'Your reward' : claim ? 'Your reward · tap to change' : '🎁 Pick your reward';
-        box.innerHTML = `<div class="dt-rw-h">${head}${claim && !given ? '<span>until it’s given</span>' : ''}</div>`
-            + (given ? `<div class="dt-rw-given">✓ ${esc(claim.name)}, given. Enjoy!</div>` : `<div class="dt-rw-list">${opts.map((o) => {
-                const picked = claim?.reward_id === o.id;
-                const side = picked ? '✓ Picked' : o.soldOut ? 'Taken' : (o.left !== null ? `${o.left} left` : '');
-                return `<button type="button" class="dt-rw-opt" data-rw="${o.id}"${picked ? ' data-picked' : ''}${o.soldOut && !picked ? ' disabled' : ''}>`
-                    + `<span class="dt-rw-txt"><b>${esc(o.name)}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span>`
-                    + `<span class="dt-rw-side">${side}</span></button>`;
-            }).join('')}</div>`);
-        if (revealNext) { box.querySelector('.dt-rw-list')?.classList.add('dt-reveal'); revealNext = false; }
+
+        box.innerHTML = daily + (daily && streak ? '<div class="dt-sk"></div>' : '') + streak;
+        if (revealNext) { box.querySelectorAll('.dt-rw-list').forEach((l) => l.classList.add('dt-reveal')); revealNext = false; }
         if ('open' in el.dataset) fitCard();
     }
 
@@ -623,13 +643,14 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
             const res = await fetch(root.dataset.claimUrl, {
                 method: 'POST', credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
-                body: JSON.stringify({ reward_id: Number(opt.dataset.rw) }),
+                body: JSON.stringify({ reward_id: Number(opt.dataset.rw), kind: opt.dataset.rwKind || 'daily' }),
             });
             const json = await res.json().catch(() => ({}));
             if (res.ok) {
                 rewards = json.rewards;
                 renderRewards();
-                window.showToast?.(`🎁 ${rewards?.claim?.name || 'Reward'} picked! An admin will hand it over.`, 'success');
+                const picked = opt.dataset.rwKind === 'streak' ? rewards?.streak?.claim : rewards?.claim;
+                window.showToast?.(`${opt.dataset.rwKind === 'streak' ? '🔥' : '🎁'} ${picked?.name || 'Reward'} picked! An admin will hand it over.`, 'success');
             } else {
                 window.showToast?.(json.message || 'Could not pick that reward. Try again.', 'error');
                 refresh();
@@ -742,7 +763,7 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
         } else if (level === 100) {
             pop(0);
             confetti();
-            const pick = !TEAM && rewards?.options?.length && !rewards?.claim;
+            const pick = !TEAM && ((rewards?.options?.length && !rewards?.claim) || (rewards?.streak?.reached && !rewards?.streak?.claim));
             const streak = TEAM ? 0 : streakNow();
             const sub = pick ? '🎁 A gift is waiting in your bubble. Tap it!' : (t.hit_at ? `Reached at ${t.hit_at}` : 'Target reached');
             banner('hit', TEAM ? '🎯 Team target hit!' : `🎯 ${NAME ? `${NAME}, you` : 'You'} hit ${peso(t.target)} today!`,
