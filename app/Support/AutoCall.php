@@ -87,22 +87,43 @@ class AutoCall
         return self::enabled() && (bool) $tsa->dialer_host;
     }
 
-    /** Today's oldest lead already assigned to $tsa and not yet dialed. */
-    public static function pendingLead(TsaShift $tsa): ?Lead
+    /** Today's next lead already assigned to $tsa and not yet dialed: this
+     *  shift's leads first (see hotLeadsFirst()), then an earlier shift's
+     *  leftovers, each oldest assigned first. $hotOnly: this shift's only. */
+    public static function pendingLead(TsaShift $tsa, bool $hotOnly = false): ?Lead
     {
         return self::callable(Lead::query())
             ->where('tsa_id', $tsa->id)
             ->where('status', 'assigned')
+            ->when($hotOnly, fn ($q) => $q->where('pancake_created_at', '>=', self::hotSince()->toDateTimeString()))
+            ->orderByRaw('CASE WHEN pancake_created_at >= ? THEN 0 ELSE 1 END', [self::hotSince()->toDateTimeString()])
             ->orderBy('assigned_at')
             ->first();
     }
 
-    /** Ready, switched on, has a phone to dial with, and nothing waiting. */
-    public static function canTakeNewLead(TsaShift $tsa): bool
+    /**
+     * Ready, switched on, has a phone to dial with, and none of THIS shift's
+     * leads waiting. Leftovers from an earlier shift don't block a new hot
+     * lead (2026-12-07, TSA feedback: "there is hot leads but the excess
+     * leads of morning is redistributing"): Opening's undialed leads are
+     * handed to Closing TSAs at logout (LogoutLeadRedistributor), and while
+     * they sat in her queue she got no hot lead until she had dialed every
+     * one of them. Now a hot lead still reaches her and is dialed first;
+     * the leftovers follow once no hot lead is waiting.
+     */
+    public static function canTakeNewLead(TsaShift $tsa, bool $hotLead = true): bool
     {
         return self::isOn($tsa)
             && in_array($tsa->status, self::AVAILABLE_STATUSES, true)
-            && self::pendingLead($tsa) === null;
+            // An earlier shift's lead only goes to someone with nothing at all
+            // waiting, so leftovers never pile onto one TSA.
+            && self::pendingLead($tsa, $hotLead) === null;
+    }
+
+    /** Came in during the current shift (see hotSince()). */
+    public static function isHot(Lead $lead): bool
+    {
+        return $lead->pancake_created_at === null || $lead->pancake_created_at->gte(self::hotSince());
     }
 
     /** The lead $tsa should dial now: their own waiting lead, else the oldest
@@ -113,18 +134,25 @@ class AutoCall
         if (! self::isOn($tsa) || ! in_array($tsa->status, self::AVAILABLE_STATUSES, true)) {
             return null;
         }
-        if ($own = self::pendingLead($tsa)) {
+        // 1. Her own lead from this shift. 2. A hot lead waiting unassigned.
+        // 3. Her own leftovers from an earlier shift (2026-12-07). 4. Any
+        // other waiting lead, hot first. During Opening everything today is
+        // "this shift", so this is the same as before there.
+        if ($own = self::pendingLead($tsa, true)) {
             return $own;
         }
+        $leftover = self::pendingLead($tsa);
 
         $productIds = SmartDistribution::productIdsFor($tsa);
         if ($productIds->isEmpty() || $tsa->hasReachedDailyCap()) {
-            return null;
+            return $leftover;
         }
         $waiting = fn () => self::callable(Lead::query())
             ->where('status', 'unassigned')
             ->where('high_rts', false) // HIGH RTS waits for a supervisor (2026-10-26)
-            ->whereIn('product_id', $productIds);
+            ->whereIn('product_id', $productIds)
+            // Holding her own leftovers: only a hot lead jumps ahead of them.
+            ->when($leftover, fn ($q) => $q->where('pancake_created_at', '>=', self::hotSince()->toDateTimeString()));
         $query = $waiting();
         if (SmartDistribution::appliesTo($tsa)) {
             // Smart distribution (2026-11-25): this shift's leads still come
@@ -154,7 +182,7 @@ class AutoCall
             return $lead;
         }
 
-        return null;
+        return $leftover;
     }
 
     /** When this shift's leads started: 3:00 PM during the Closing shift,

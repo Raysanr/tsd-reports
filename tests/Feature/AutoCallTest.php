@@ -210,6 +210,45 @@ class AutoCallTest extends TestCase
         $this->assertSame([$hotOld->id, $hotNew->id, $excess->id], $order);
     }
 
+    /** 2026-12-07 ("there is hot leads but the excess leads of morning is
+     *  redistributing"): Opening's leftovers handed to a Closing TSA at
+     *  logout no longer hold back the hot leads — hot first, then leftovers. */
+    public function test_redistributed_morning_leftovers_wait_behind_hot_leads(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-12 16:00:00', 'Asia/Manila'));
+        $kathleen = $this->tsa('Mariel', 'ready_to_call');
+        // Two morning leads handed to her when Opening logged out.
+        $left1 = $this->lead($kathleen, ['pancake_created_at' => Carbon::parse('2026-11-12 09:00:00', 'Asia/Manila'), 'assigned_at' => now()->subMinutes(30)]);
+        $left2 = $this->lead($kathleen, ['pancake_created_at' => Carbon::parse('2026-11-12 11:00:00', 'Asia/Manila'), 'assigned_at' => now()->subMinutes(30)]);
+        $hot = $this->lead(null, ['pancake_created_at' => Carbon::parse('2026-11-12 15:40:00', 'Asia/Manila')]);
+        $oldWaiting = $this->lead(null, ['pancake_created_at' => Carbon::parse('2026-11-12 08:00:00', 'Asia/Manila')]);
+
+        // A new hot lead can still be pushed to her; an old one can't pile on.
+        $this->assertTrue(AutoCall::canTakeNewLead($kathleen));
+        $this->assertFalse(AutoCall::canTakeNewLead($kathleen, false));
+        $this->assertSame($kathleen->id, RoundRobinAssigner::next($this->product)->id);
+        $this->assertNull(RoundRobinAssigner::next($this->product, false));
+
+        $order = [];
+        foreach (range(1, 3) as $i) {
+            $lead = AutoCall::next($kathleen->fresh());
+            $order[] = $lead->id;
+            $lead->update(['dialed_at' => now()]);
+        }
+        // Hot first, then her own leftovers (not the other waiting old lead).
+        $this->assertSame([$hot->id, $left1->id, $left2->id], $order);
+        $this->assertSame('unassigned', $oldWaiting->fresh()->status);
+        // Nothing of hers left: now the old waiting lead is hers.
+        $this->assertSame($oldWaiting->id, AutoCall::next($kathleen->fresh())->id);
+
+        // A hot lead already assigned to her goes before her leftovers.
+        $left3 = $this->lead($kathleen, ['pancake_created_at' => Carbon::parse('2026-11-12 10:00:00', 'Asia/Manila'), 'assigned_at' => now()->subMinutes(20)]);
+        $mine = $this->lead($kathleen, ['pancake_created_at' => Carbon::parse('2026-11-12 15:55:00', 'Asia/Manila'), 'assigned_at' => now()]);
+        Lead::whereKey($oldWaiting->id)->update(['dialed_at' => now()]);
+        $this->assertSame($mine->id, AutoCall::next($kathleen->fresh())->id);
+        Carbon::setTestNow();
+    }
+
     public function test_opening_still_dials_the_oldest_lead_first(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-12 10:00:00', 'Asia/Manila'));

@@ -1126,7 +1126,7 @@ class SyncPancakeLeads extends Command
             // buffer shouldn't wait on a different product still inside it.
             if (!RoundRobinAssigner::isPastHandoverBuffer($lead->product)) continue;
 
-            $tsa = RoundRobinAssigner::next($lead->product);
+            $tsa = RoundRobinAssigner::next($lead->product, \App\Support\AutoCall::isHot($lead));
             if (!$tsa) continue; // still nobody eligible for this product — try again next run
 
             // assigned_at = now(), not backdated to when the order actually

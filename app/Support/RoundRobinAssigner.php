@@ -63,7 +63,10 @@ class RoundRobinAssigner
      *  counting as eligible here for exactly as long as they do — this was
      *  already true while Wrap Up was capped at ~60s, just no longer bounded
      *  by that timer. */
-    public static function next(Product $product): ?TsaShift
+    /** $hotLead: the lead came in this shift (AutoCall::isHot()) — an
+     *  auto-call TSA holding only an earlier shift's leftovers can still
+     *  take it (2026-12-07); an older lead needs one with nothing waiting. */
+    public static function next(Product $product, bool $hotLead = true): ?TsaShift
     {
         $roster = self::eligibleRoster($product);
         if ($roster->isEmpty()) return null;
@@ -72,7 +75,7 @@ class RoundRobinAssigner
         // gets the lead first — the one Ready the longest. Busy auto-call
         // TSAs get nothing pushed; they pull the next lead themselves once
         // Ready (AutoCall::next()). Everyone else keeps the rotation below.
-        $autoReady = $roster->filter(fn (TsaShift $tsa) => AutoCall::canTakeNewLead($tsa))
+        $autoReady = $roster->filter(fn (TsaShift $tsa) => AutoCall::canTakeNewLead($tsa, $hotLead))
             ->sortBy(fn (TsaShift $tsa) => $tsa->status_changed_at?->timestamp ?? 0)->values();
         if ($autoReady->isNotEmpty()) {
             return $autoReady->first();
