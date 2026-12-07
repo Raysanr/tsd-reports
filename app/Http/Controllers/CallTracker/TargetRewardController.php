@@ -29,8 +29,8 @@ class TargetRewardController extends Controller
             'enabled'  => TargetRewards::enabled(),
             'streakEnabled' => TargetRewards::streakEnabled(),
             'rewards'  => $all->where('kind', TargetReward::DAILY)->values(),
-            // Streak rewards (2026-12-07), shortest streak first.
-            'streakRewards' => $all->where('kind', TargetReward::STREAK)->sortBy([['streak_days', 'asc'], ['sort_order', 'asc'], ['id', 'asc']])->values(),
+            // Streak rewards (2026-12-07): every streak set up, each with its rewards.
+            'streaks'  => collect(TargetRewards::streakDays())->mapWithKeys(fn ($d) => [$d => $all->where('kind', TargetReward::STREAK)->where('streak_days', $d)->values()]),
             'teams'    => collect(Teams::config())->mapWithKeys(fn ($t) => [$t['order_team'] => $t['name']])->all(),
             'today'    => $claims->filter(fn ($c) => $c->claim_date->isToday())->values(),
             'earlier'  => $claims->reject(fn ($c) => $c->claim_date->isToday())->values(),
@@ -89,6 +89,42 @@ class TargetRewardController extends Controller
         ActivityLogger::log('target_reward.removed', $targetReward, "Removed target reward \"{$targetReward->name}\".");
 
         return back()->with('success', "Removed “{$targetReward->name}”.");
+    }
+
+    /** Set up an N-day streak on the page; its rewards are added under it. */
+    public function addStreak(Request $request)
+    {
+        $days = (int) $request->validate(['days' => ['required', 'integer', 'min:2', 'max:60']], ['days.min' => 'A streak is at least 2 days.'])['days'];
+        if (in_array($days, TargetRewards::streakDays(), true)) {
+            return back()->with('success', "{$days}-day streak is already set up.");
+        }
+        TargetRewards::saveStreakDays([...TargetRewards::streakDays(), $days]);
+        ActivityLogger::log('target_reward.streak_added', null, "Added a {$days}-day streak reward.");
+
+        return back()->with('success', "Added a {$days}-day streak. Now add its rewards.");
+    }
+
+    /** Change a streak's days; its rewards move with it (merging into an existing streak). */
+    public function updateStreak(Request $request, int $days)
+    {
+        $to = (int) $request->validate(['days' => ['required', 'integer', 'min:2', 'max:60']], ['days.min' => 'A streak is at least 2 days.'])['days'];
+        if ($to !== $days) {
+            TargetReward::where('kind', TargetReward::STREAK)->where('streak_days', $days)->update(['streak_days' => $to]);
+            TargetRewards::saveStreakDays([...array_diff(TargetRewards::streakDays(), [$days]), $to]);
+            ActivityLogger::log('target_reward.streak_changed', null, "Changed the {$days}-day streak to {$to} days.");
+        }
+
+        return back()->with('success', "Saved: {$to} days in a row.");
+    }
+
+    /** Remove a streak and its rewards (past picks stay in the history). */
+    public function removeStreak(int $days)
+    {
+        TargetReward::where('kind', TargetReward::STREAK)->where('streak_days', $days)->get()->each->delete();
+        TargetRewards::saveStreakDays(array_diff(TargetRewards::streakDays(), [$days]));
+        ActivityLogger::log('target_reward.streak_removed', null, "Removed the {$days}-day streak and its rewards.");
+
+        return back()->with('success', "Removed the {$days}-day streak.");
     }
 
     /** Master switches: daily (default) or streak (type=streak, 2026-12-07). */

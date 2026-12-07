@@ -66,22 +66,61 @@
         </div>
     </section>
 
-    {{-- Streak rewards (2026-12-07) --}}
-    <section aria-labelledby="trStreakTitle" class="flex flex-col gap-3">
-        <div>
-            <h2 id="trStreakTitle" class="text-base font-bold text-ink dark:text-slate-100">Streak rewards</h2>
-            <p class="text-sm text-slate-600 dark:text-slate-400">Set a reward for 3, 5 or any number of days in a row on target. On the day a TSA reaches it, they pick one, on top of the daily reward. Several rewards on the same streak = they choose.</p>
+    {{-- Streak rewards (2026-12-07). Streaks are set up here on the page
+         ("make it one set up only for days, outside of the modal"); each
+         streak holds its own rewards. Two rewards on 3 days = the TSA picks
+         one of them on day 3; one on 5 days = that's her 5-day reward. --}}
+    <section aria-labelledby="trStreakTitle" class="flex flex-col gap-4">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div class="min-w-0 flex-1">
+                <h2 id="trStreakTitle" class="text-base font-bold text-ink dark:text-slate-100">Streak rewards</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400">Add a streak (days in a row on target), then its rewards. On the day a TSA reaches it, they pick one of that streak’s rewards, on top of the daily one.</p>
+            </div>
+            <form method="POST" action="{{ route('calls.target-rewards.streaks.store') }}" class="flex items-center gap-2 p-2 pl-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm">
+                @csrf
+                <label for="trNewStreak" class="text-sm font-semibold text-ink dark:text-slate-100">🔥 Days in a row</label>
+                <input id="trNewStreak" name="days" type="number" min="2" max="60" required placeholder="3" class="h-10 w-20 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-[15px] font-bold text-center focus:outline-none focus:ring-2 focus:ring-orange-400">
+                <button type="submit" class="h-10 px-4 rounded-xl text-sm font-semibold text-white bg-gradient-to-br from-orange-600 to-rose-700 hover:opacity-90 cursor-pointer">Add streak</button>
+            </form>
         </div>
-        <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-            @foreach($streakRewards as $r)
-                @include('calls.target-rewards._card', ['r' => $r])
-            @endforeach
-            <button type="button" data-tr-add="streak" class="flex flex-col items-center justify-center gap-2 min-h-[176px] p-5 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:border-orange-400 hover:text-orange-700 dark:hover:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/20 transition-colors cursor-pointer">
-                <span class="w-11 h-11 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-lg" aria-hidden="true">🔥</span>
-                <span class="text-sm font-bold">Add a streak reward</span>
-                @if($streakRewards->isEmpty())<span class="text-xs text-center">e.g. 3 days in a row: Free lunch · 5 days: ₱300 GCash</span>@endif
-            </button>
+
+        @forelse($streaks as $days => $list)
+        <div class="flex flex-col gap-3 p-4 sm:p-5 rounded-3xl bg-orange-50/70 dark:bg-orange-950/15 border border-orange-200/70 dark:border-orange-900/40">
+            <div class="flex flex-wrap items-center gap-3">
+                <form method="POST" action="{{ route('calls.target-rewards.streaks.update', $days) }}" class="flex items-center gap-2" data-streak-days-form>
+                    @csrf @method('PATCH')
+                    <span class="text-lg" aria-hidden="true">🔥</span>
+                    <input name="days" type="number" min="2" max="60" required value="{{ $days }}" aria-label="Days in a row for this streak" class="h-10 w-20 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-[15px] font-bold text-center focus:outline-none focus:ring-2 focus:ring-orange-400">
+                    <span class="text-base font-bold text-ink dark:text-slate-100">days in a row</span>
+                    <button type="submit" hidden class="h-9 px-3 rounded-lg text-sm font-semibold text-white bg-ink dark:bg-white dark:text-slate-900 cursor-pointer">Save</button>
+                </form>
+                <span class="text-sm text-slate-600 dark:text-slate-400">
+                    @if($list->isEmpty()) No reward yet @elseif($list->count() === 1) 1 reward @else {{ $list->count() }} rewards · they pick one @endif
+                </span>
+                <form method="POST" action="{{ route('calls.target-rewards.streaks.destroy', $days) }}" class="ml-auto"
+                      data-confirm-modal="Remove the {{ $days }}-day streak?" data-confirm-detail="{{ $list->isEmpty() ? 'It has no rewards yet.' : 'Its ' . $list->count() . ' reward' . ($list->count() === 1 ? '' : 's') . ' go too. Past picks stay in the history.' }}" data-confirm-ok="Remove">
+                    @csrf @method('DELETE')
+                    <button type="submit" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold text-red-700 hover:bg-red-100/60 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v6m4-6v6"/></svg>
+                        Remove streak
+                    </button>
+                </form>
+            </div>
+            <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                @foreach($list as $r)
+                    @include('calls.target-rewards._card', ['r' => $r])
+                @endforeach
+                <button type="button" data-tr-add="streak" data-days="{{ $days }}" class="flex flex-col items-center justify-center gap-2 min-h-[150px] p-5 rounded-2xl border-2 border-dashed border-orange-300 dark:border-orange-800 text-orange-800 dark:text-orange-300 hover:bg-orange-100/60 dark:hover:bg-orange-950/30 transition-colors cursor-pointer">
+                    <span class="w-10 h-10 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+                    </span>
+                    <span class="text-sm font-bold">Add a reward for {{ $days }} days</span>
+                </button>
+            </div>
         </div>
+        @empty
+        <p class="px-5 py-6 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-600 text-sm text-center text-slate-600 dark:text-slate-400">No streaks yet. Type the days above (e.g. 3) and press <b>Add streak</b>, then add its rewards.</p>
+        @endforelse
     </section>
 
     {{-- Today's picks --}}
@@ -154,10 +193,8 @@
             <label for="trNote" class="text-sm font-semibold">Short note (optional)</label>
             <input id="trNote" name="note" maxlength="160" placeholder="e.g. Claim from Allaisa before 6 PM" class="h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-[15px] focus:outline-none focus:ring-2 focus:ring-primary">
         </div>
-        <div class="flex flex-col gap-1.5" id="trStreakWrap" hidden>
-            <label for="trStreak" class="text-sm font-semibold">Days in a row on target *</label>
-            <input id="trStreak" name="streak_days" type="number" min="2" max="60" placeholder="e.g. 3" class="h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-[15px] focus:outline-none focus:ring-2 focus:ring-primary">
-        </div>
+        <input type="hidden" name="streak_days" id="trStreak">
+        <p id="trStreakWrap" hidden class="px-3 py-2 rounded-xl bg-orange-50 text-orange-800 dark:bg-orange-950/40 dark:text-orange-300 text-sm font-semibold"></p>
         <div class="grid grid-cols-2 gap-3">
             <div class="flex flex-col gap-1.5">
                 <label for="trStock" class="text-sm font-semibold">How many a day</label>
@@ -222,9 +259,9 @@
         document.getElementById('trMethod').value = mode === 'edit' ? 'PATCH' : 'POST';
         document.getElementById('trKind').value = streak ? 'streak' : 'daily';
         document.getElementById('trStreakWrap').hidden = !streak;
-        document.getElementById('trStreak').required = streak;
-        document.getElementById('trStreak').value = data.days || '';
-        document.getElementById('trDialogTitle').textContent = mode === 'edit' ? (streak ? 'Edit streak reward' : 'Edit reward') : (streak ? 'Add a streak reward' : 'Add a reward');
+        document.getElementById('trStreakWrap').textContent = streak ? `🔥 For the ${data.days}-day streak` : '';
+        document.getElementById('trStreak').value = streak ? (data.days || '') : '';
+        document.getElementById('trDialogTitle').textContent = mode === 'edit' ? (streak ? 'Edit streak reward' : 'Edit reward') : (streak ? `Add a ${data.days}-day streak reward` : 'Add a reward');
         document.getElementById('trSubmit').textContent = mode === 'edit' ? 'Save' : 'Add reward';
         document.getElementById('trName').value = data.name || '';
         document.getElementById('trNote').value = data.note || '';
@@ -233,7 +270,14 @@
         dlg.showModal();
         document.getElementById('trName').focus();
     };
-    document.querySelectorAll('[data-tr-add]').forEach((b) => b.addEventListener('click', () => open('add', { kind: b.dataset.trAdd })));
+    document.querySelectorAll('[data-tr-add]').forEach((b) => b.addEventListener('click', () => open('add', { kind: b.dataset.trAdd, days: b.dataset.days })));
+
+    // Streak days, typed right on the page: a Save button shows once changed.
+    document.querySelectorAll('[data-streak-days-form]').forEach((f) => {
+        const input = f.querySelector('input[name="days"]');
+        const save = f.querySelector('button[type="submit"]');
+        input.addEventListener('input', () => { save.hidden = input.value === input.defaultValue; });
+    });
     document.querySelectorAll('.tr-edit').forEach((b) => b.addEventListener('click', () => open('edit', b.dataset)));
 })();
 </script>

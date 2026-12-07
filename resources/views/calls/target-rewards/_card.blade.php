@@ -18,9 +18,6 @@
         </button>
     </div>
     <div class="flex flex-wrap gap-2 text-xs font-semibold">
-        @if($r->kind === 'streak')
-        <span class="px-2.5 py-1 rounded-full bg-orange-100 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300">🔥 {{ $r->streak_days }}-day streak</span>
-        @endif
         <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
             @if($r->daily_stock === null) Unlimited @else {{ $left }} of {{ $r->daily_stock }} left today @endif
         </span>

@@ -27,6 +27,26 @@ class TargetRewards
 
     public const STREAK_ENABLED_KEY = 'target_rewards_streak_enabled';
 
+    /** Streaks the admin set up on the page (JSON list of days), so a streak
+     *  can exist before it has a reward (2026-12-07). */
+    public const STREAK_DAYS_KEY = 'target_rewards_streak_days';
+
+    /** Every streak set up: the saved list plus any day count a reward uses, ascending. */
+    public static function streakDays(): array
+    {
+        $saved = json_decode((string) Setting::get(self::STREAK_DAYS_KEY, '[]'), true);
+        $days = collect(is_array($saved) ? $saved : [])
+            ->merge(TargetReward::where('kind', TargetReward::STREAK)->whereNotNull('streak_days')->pluck('streak_days'))
+            ->map(fn ($d) => (int) $d)->filter(fn ($d) => $d >= 2)->unique()->sort()->values()->all();
+
+        return $days;
+    }
+
+    public static function saveStreakDays(array $days): void
+    {
+        Setting::set(self::STREAK_DAYS_KEY, json_encode(collect($days)->map(fn ($d) => (int) $d)->unique()->sort()->values()->all()));
+    }
+
     public static function enabled(): bool
     {
         return Setting::get(self::ENABLED_KEY, '1') === '1';

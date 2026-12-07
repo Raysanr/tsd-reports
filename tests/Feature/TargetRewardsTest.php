@@ -155,7 +155,32 @@ class TargetRewardsTest extends TestCase
         $this->actingAs($admin)->postJson(route('calls.target-rewards.toggle'), ['enabled' => false, 'type' => 'streak'])->assertJson(['enabled' => false]);
         $this->assertFalse(TargetRewards::streakEnabled());
         $this->assertTrue(TargetRewards::enabled());
-        $this->actingAs($admin)->get(route('calls.target-rewards'))->assertOk()->assertSee('5-day streak')->assertSee('Add a streak reward');
+        $this->actingAs($admin)->get(route('calls.target-rewards'))->assertOk()->assertSee('Add a reward for 5 days');
+    }
+
+    /** Streaks are set up on the page; each holds its own rewards (2026-12-07). */
+    public function test_admins_set_up_change_and_remove_streaks_on_the_page(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin)->get(route('calls.target-rewards'))->assertSee('No streaks yet');
+
+        $this->actingAs($admin)->post(route('calls.target-rewards.streaks.store'), ['days' => 3])->assertRedirect();
+        $this->actingAs($admin)->post(route('calls.target-rewards.streaks.store'), ['days' => 1])->assertSessionHasErrors('days');
+        $this->assertSame([3], TargetRewards::streakDays());
+        $this->actingAs($admin)->get(route('calls.target-rewards'))->assertSee('Add a reward for 3 days')->assertSee('No reward yet');
+
+        $a = TargetReward::create(['name' => 'Free lunch', 'kind' => 'streak', 'streak_days' => 3]);
+        $b = TargetReward::create(['name' => 'Milk tea', 'kind' => 'streak', 'streak_days' => 3]);
+        $this->actingAs($admin)->get(route('calls.target-rewards'))->assertSee('2 rewards · they pick one');
+
+        $this->actingAs($admin)->patch(route('calls.target-rewards.streaks.update', 3), ['days' => 4])->assertRedirect();
+        $this->assertSame([4, 4], [$a->fresh()->streak_days, $b->fresh()->streak_days]);
+        $this->assertSame([4], TargetRewards::streakDays());
+
+        $this->actingAs($admin)->delete(route('calls.target-rewards.streaks.destroy', 4))->assertRedirect();
+        $this->assertSoftDeleted($a);
+        $this->assertSoftDeleted($b);
+        $this->assertSame([], TargetRewards::streakDays());
     }
 
     public function test_streak_reward_is_teased_then_picked_on_the_day_it_is_reached_with_the_daily_one(): void

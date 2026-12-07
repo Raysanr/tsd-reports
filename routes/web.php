@@ -277,6 +277,10 @@ Route::middleware(['auth', 'active', 'last-seen', 'guest-modules', 'normal-pages
             Route::get('/target-rewards', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'index'])->name('target-rewards');
             Route::post('/target-rewards', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'store'])->name('target-rewards.store');
             Route::post('/target-rewards/toggle', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'toggle'])->name('target-rewards.toggle');
+            // Streak setup on the page (2026-12-07): add / change / remove an N-day streak
+            Route::post('/target-rewards/streaks', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'addStreak'])->name('target-rewards.streaks.store');
+            Route::patch('/target-rewards/streaks/{days}', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'updateStreak'])->whereNumber('days')->name('target-rewards.streaks.update');
+            Route::delete('/target-rewards/streaks/{days}', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'removeStreak'])->whereNumber('days')->name('target-rewards.streaks.destroy');
             Route::patch('/target-rewards/{targetReward}', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'update'])->name('target-rewards.update');
             Route::delete('/target-rewards/{targetReward}', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'destroy'])->name('target-rewards.destroy');
             Route::post('/target-rewards/claims/{claim}/given', [\App\Http\Controllers\CallTracker\TargetRewardController::class, 'markGiven'])->name('target-rewards.given');
