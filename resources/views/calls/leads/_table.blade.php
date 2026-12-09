@@ -115,8 +115,8 @@
                         </form>
                     </div>
                 </td>
-                <td data-label="Order ID" class="px-4 py-3 text-slate-500 dark:text-slate-400 tabular-nums">#{{ $lead->pancake_order_id }}</td>
-                <td data-label="Customer" class="px-4 py-3 font-semibold text-slate-700 dark:text-slate-200">
+                <td data-label="Order ID" class="px-4 py-3 sm:text-center text-slate-500 dark:text-slate-400 tabular-nums">#{{ $lead->pancake_order_id }}</td>
+                <td data-label="Customer" class="px-4 py-3 sm:text-center font-semibold text-slate-700 dark:text-slate-200">
                     {{-- Modal by default (explicit request, 2026-08-25: "same
                          UI as in the POS ... pop up like a modal"), real href
                          underneath so right-click/open-in-new-tab/direct-link
@@ -142,8 +142,8 @@
                     </span>
                     @endif
                 </td>
-                <td data-label="Phone" class="px-4 py-3">
-                    <div class="flex items-center gap-2">
+                <td data-label="Phone" class="px-4 py-3 sm:text-center">
+                    <div class="flex items-center gap-2 sm:justify-center">
                         @if($lead->dialable_number)
                         {{-- data-dial-host is the VIEWER's own configured phone
                              (auth()->user()->tsa), NOT $lead->tsa's — regression
@@ -219,7 +219,7 @@
                         @endif
                     </div>
                 </td>
-                <td data-label="Tag" class="px-4 py-3">
+                <td data-label="Tag" class="px-4 py-3 sm:text-center">
                     {{-- Real order tags shown inline, POS-style (explicit
                          request, 2026-12-09: rename Outcome → Tag, sit next
                          to Phone, show the chips directly instead of a
@@ -231,7 +231,7 @@
                          so the old in-row picker + Save column are gone. --}}
                     @php $realTags = $orderTags[$lead->pancake_order_id] ?? []; @endphp
                     @if(count($realTags))
-                    <div class="flex flex-wrap gap-1 sm:w-[22rem]">
+                    <div class="flex flex-wrap gap-1 sm:justify-center sm:w-[22rem]">
                         @foreach($realTags as $tagName)
                         <span title="{{ $tagName }}" class="inline-flex items-center gap-1.5 max-w-[11rem] px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-sans font-medium text-slate-700 dark:text-slate-200">
                             <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color: {{ $tagColors[strtolower($tagName)] ?? '#334155' }}"></span>
@@ -244,7 +244,7 @@
                     @endif
                 </td>
                 @if(auth()->user()->isAtLeastAdmin())
-                <td data-label="TSA" class="px-4 py-3 text-slate-600 dark:text-slate-300">
+                <td data-label="TSA" class="px-4 py-3 sm:text-center text-slate-600 dark:text-slate-300">
                     {{-- Transfer to another TSA (explicit request, 2026-08-19) —
                          admin-only, same guard as this column itself. Submits on
                          change via fetch (see calls.js's .transfer-form listener,
@@ -264,7 +264,7 @@
                     </form>
                 </td>
                 @endif
-                <td data-label="Product" class="px-4 py-3 text-slate-600 dark:text-slate-300">
+                <td data-label="Product" class="px-4 py-3 sm:text-center text-slate-600 dark:text-slate-300">
                     {{-- Variation badge, POS-style (explicit request,
                          2026-09-03: "5 Pterygium Drops" like the POS shows) —
                          orderBaseProducts is the locally-synced order's own
@@ -281,7 +281,7 @@
                     {{ $lead->product?->display_name ?? '—' }}
                     @endif
                 </td>
-                <td data-label="Status" class="px-4 py-3">
+                <td data-label="Status" class="px-4 py-3 sm:text-center">
                     {{-- Order status pill (explicit request, 2026-08-22) — mirrors
                          Pancake POS's own Status control (screenshot: colored pill
                          trigger + icon dropdown of real order statuses) instead of
@@ -321,7 +321,7 @@
                     @endif
                 </td>
                 @if($view === 'callbacks')
-                <td data-label="Callback due" class="px-4 py-3 text-red-600 dark:text-red-400 font-semibold">{{ $lead->callback_at?->format('M j, g:i A') }}</td>
+                <td data-label="Callback due" class="px-4 py-3 sm:text-center text-red-600 dark:text-red-400 font-semibold">{{ $lead->callback_at?->format('M j, g:i A') }}</td>
                 @endif
             </tr>
             @endforeach
