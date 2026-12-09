@@ -86,6 +86,58 @@ class ActualIncomeReportTest extends TestCase
         $this->assertSame(\App\Support\CostBreakdownVariant::BUDGET, \App\Support\CostBreakdownVariant::current());
     }
 
+    /** 2026-12-09: every line from Gross Sales to every Operating Cost is
+     *  automated but editable, and the TSA / team / TELESALES cards add up
+     *  the change. */
+    public function test_every_line_is_editable_and_reaches_the_rollups(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        [$product, $tsa, $date] = $this->seedTwoUpsells();
+        $month = substr($date, 0, 7);
+        $url = route('data.actual-income.update-tsa', ['product' => $product->id, 'tsaShift' => $tsa->id, 'date' => $date]);
+        $teamUrl = route('data.actual-income', ['month' => $month, 'team' => 'sh-naturals']);
+        $money = fn (?string $v) => (float) str_replace(',', '', (string) $v);
+
+        $before = $this->actingAs($admin)->get($teamUrl)->assertOk()->getContent();
+        foreach (['gross_sales', 'cancelled', 'unfulfilled', 'fulfilled', 'returns', 'delivered', 'tax_allocation', 'cod_fee', 'rent', 'salaries'] as $key) {
+            $this->assertStringContainsString('data-field="' . $key . '" data-money="1" data-actual="1"', $before, $key);
+        }
+        $cardAction = route('data.actual-income.update-tsa', ['product' => $product->id, 'tsaShift' => $tsa->id, 'date' => $month . '-01']);
+        $card = fn (string $html) => substr($html, strpos($html, 'data-action="' . $cardAction . '"'));
+        $autoRent = $money($this->inputValue($card($before), 'rent'));
+        $rollupRent = $money($this->firstOut($before, 'rent'));
+
+        $this->patchJson($url, ['gross_sales' => 5000, 'returns' => 1000, 'rent' => 777])->assertOk();
+
+        $team = $this->get($teamUrl)->assertOk()->getContent();
+        $this->assertSame('5,000.00', $this->inputValue($card($team), 'gross_sales'));
+        $this->assertSame('4,000.00', $this->inputValue($card($team), 'delivered'), 'Delivered stays the remainder');
+        $this->assertSame('89.60', $this->inputValue($card($team), 'cod_fee'), 'COD Fee follows Delivered');
+        $this->assertSame('777.00', $this->inputValue($card($team), 'rent'));
+        // Team TELESALES card (first on the page) and the ALL view add it up.
+        $this->assertSame('5,000.00', $this->firstOut($team, 'gross_sales'));
+        $this->assertSame('4,000.00', $this->firstOut($team, 'delivered'));
+        $this->assertEqualsWithDelta($rollupRent + 777 - $autoRent, $money($this->firstOut($team, 'rent')), 0.01);
+        $all = $this->get(route('data.actual-income', ['month' => $month]))->assertOk()->getContent();
+        $this->assertSame('5,000.00', $this->firstOut($all, 'gross_sales'));
+
+        // Expected Income never sees it.
+        $expected = $this->get(route('data.expected-income', ['date_from' => $date, 'date_to' => $date]))->assertOk()->getContent();
+        $this->assertSame('2,000.00', $this->firstOut($expected, 'gross_sales'));
+
+        // Clearing returns to automatic and removes the row.
+        $this->patchJson($url, ['gross_sales' => null, 'returns' => null, 'rent' => null])->assertOk();
+        $this->assertSame(0, \App\Models\ActualIncomeOverride::count());
+        $this->assertSame('2,000.00', $this->firstOut($this->get($teamUrl)->getContent(), 'gross_sales'));
+    }
+
+    private function inputValue(string $html, string $key): ?string
+    {
+        preg_match('/value="([\d,.\-]+)" data-field="' . $key . '"/', $html, $m);
+
+        return $m[1] ?? null;
+    }
+
     /** 2026-11-17: Number of Orders / Product Cost / Fulfillment Fee are
      *  automated but editable on Actual Income. */
     private function seedTwoUpsells(): array

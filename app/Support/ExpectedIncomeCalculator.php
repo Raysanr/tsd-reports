@@ -512,6 +512,81 @@ class ExpectedIncomeCalculator
         ]);
     }
 
+    /** Actual Income's typed lines (2026-12-09, "automated but editable"
+     *  from Gross Sales to every Operating Cost) as additive deltas on an
+     *  already-derived row, then the whole cascade recomputed. $adj is
+     *  [line key => delta]: gross_sales, cancelled, unfulfilled, fulfilled,
+     *  returns, tax_allocation, any Selling/Operating line key, plus
+     *  delivered (on top of the remainder) and cod_fee (on top of
+     *  Delivered × rate). Deltas, not values, so a rollup adds up the
+     *  deltas of every card under it and stays equal to its cards. */
+    public static function withAdjustments(array $derived, array $adj): array
+    {
+        $adj = array_filter($adj, fn ($v) => abs((float) $v) > 0.000001);
+        if ($adj === []) {
+            return $derived;
+        }
+        $a = fn (string $key) => (float) ($adj[$key] ?? 0);
+
+        $grossSales  = $derived['gross_sales'] + $a('gross_sales');
+        $cancelled   = $derived['cancelled'] + $a('cancelled');
+        $unfulfilled = $derived['unfulfilled'] + $a('unfulfilled');
+        $fulfilled   = $derived['fulfilled'] + $a('fulfilled');
+        $returns     = $derived['returns'] + $a('returns');
+        $delivered   = $grossSales - $cancelled - $unfulfilled - $fulfilled - $returns + $a('delivered');
+        $taxAllocation = $derived['tax_allocation'] + $a('tax_allocation');
+        $productCost = $derived['product_cost'];
+        $shareRate   = self::partnershipShareRate();
+        $grossProfit = $delivered - ($shareRate === null ? $taxAllocation : 0.0) - $productCost;
+
+        $sellingLines = collect($derived['selling_lines'])->map(fn ($v, $key) => (float) $v + $a($key));
+        if ($sellingLines->has('cod_fee')) {
+            $sellingLines->put('cod_fee', $delivered * self::COD_FEE_RATE_OF_DELIVERED + $a('cod_fee'));
+        }
+        $operatingLines = collect($derived['operating_lines'])->map(fn ($v, $key) => (float) $v + $a($key));
+        $totalSellingCosts = $sellingLines->sum();
+        $totalOperatingCosts = $operatingLines->sum();
+        $incomeBeforeOpex = $grossProfit - $totalSellingCosts;
+        $sharedIncome = $incomeBeforeOpex * ($shareRate ?? 1.0);
+        $netIncome = self::netIncomeFrom($incomeBeforeOpex, $taxAllocation, $totalOperatingCosts);
+        $orders = (float) $derived['number_of_orders'];
+        $pct = fn (float $v) => $grossSales > 0 ? $v / $grossSales : 0.0;
+
+        return array_merge($derived, [
+            'average_order_value' => $orders > 0 ? $grossSales / $orders : 0.0,
+            'gross_sales' => $grossSales,
+            'gross_sales_pct' => $grossSales > 0 ? 1.0 : 0.0,
+            'cancelled' => $cancelled,
+            'cancelled_pct' => $pct($cancelled),
+            'unfulfilled' => $unfulfilled,
+            'unfulfilled_pct' => $pct($unfulfilled),
+            'fulfilled' => $fulfilled,
+            'fulfilled_pct' => $pct($fulfilled),
+            'actual_returns' => self::$actual ? $returns : ($derived['actual_returns'] ?? 0.0),
+            'returns' => $returns,
+            'returns_pct' => $pct($returns),
+            'delivered' => $delivered,
+            'delivered_pct' => $pct($delivered),
+            'tax_allocation' => $taxAllocation,
+            'tax_allocation_pct' => $pct($taxAllocation),
+            'product_cost_pct' => $pct($productCost),
+            'gross_profit' => $grossProfit,
+            'gross_profit_pct' => $pct($grossProfit),
+            'selling_lines' => $sellingLines,
+            'total_selling_costs' => $totalSellingCosts,
+            'total_selling_costs_pct' => $pct($totalSellingCosts),
+            'income_before_opex' => $incomeBeforeOpex,
+            'income_before_opex_pct' => $pct($incomeBeforeOpex),
+            'shared_income' => $sharedIncome,
+            'shared_income_pct' => $pct($sharedIncome),
+            'operating_lines' => $operatingLines,
+            'total_operating_costs' => $totalOperatingCosts,
+            'total_operating_costs_pct' => $pct($totalOperatingCosts),
+            'net_income' => $netIncome,
+            'net_income_pct' => $pct($netIncome),
+        ]);
+    }
+
     /** Sums N raw rows' own inputs, then derives the summed row's own
      *  figures fresh from those totals — confirmed-exact "recompute the
      *  ratio from summed dollars" convention, same as

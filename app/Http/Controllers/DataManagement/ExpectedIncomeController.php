@@ -389,6 +389,15 @@ class ExpectedIncomeController extends Controller
             }
         }
 
+        // Actual Income's typed lines (2026-12-09): each TSA's month total
+        // moves by her cards' Net Income change, booked on the first day.
+        foreach (self::actualAdjustments($dateFrom, $dateTo)->groupBy('tsa_id') as $tsaId => $records) {
+            $key = $tsaId . ':' . $dateFrom;
+            if ($result->has($key)) {
+                $result[$key] += $records->sum('net');
+            }
+        }
+
         return $result;
     }
 
@@ -1105,7 +1114,9 @@ class ExpectedIncomeController extends Controller
             // unrelated to which Order.team an order carries).
             $derived['number_of_leads'] = $this->totalRealLeads($leadCounts, $groupProducts, $onlyOrderTeam, $dateFrom, $dateTo);
 
-            return $derived;
+            // Actual Income's typed lines (2026-12-09) — every in-scope
+            // TSA's card on this product, added up.
+            return ExpectedIncomeCalculator::withAdjustments($derived, self::adjustmentsWhere(self::actualAdjustments($dateFrom, $dateTo), $onlyTsaIds, $groupProducts));
         });
 
         // Every product/day's own RAW row (not $cards's own already-derived
@@ -1193,6 +1204,7 @@ class ExpectedIncomeController extends Controller
         // $onlyOrderTeam — totalRealLeads() still goes through its own
         // product-id filter for consistency with the $cards call above.
         $overallTotal['number_of_leads'] = $this->totalRealLeads($leadCounts, $products, $onlyOrderTeam, $dateFrom, $dateTo);
+        $overallTotal = ExpectedIncomeCalculator::withAdjustments($overallTotal, self::adjustmentsWhere(self::actualAdjustments($dateFrom, $dateTo), $onlyTsaIds, $products));
 
         return ['cards' => $cards, 'overallTotal' => $overallTotal];
     }
@@ -1313,6 +1325,99 @@ class ExpectedIncomeController extends Controller
         }
 
         return $result;
+    }
+
+    /** One TSA's range-summed product card, automated figures only — the
+     *  team view's month card on Actual Income. Shared with
+     *  actualAdjustments() so a typed line's delta is measured against
+     *  exactly what the card shows. */
+    private static function tsaRangeProductCard($groupProducts, $rawByProductAndDate, $dates, array $sellingKeys, array $operatingKeys, array $productCardOverridesForRange, float $productCardTaxAllocationForRange): array
+    {
+        $pooled = $groupProducts->flatMap(fn (Product $p) => $dates->map(fn ($date) => $rawByProductAndDate->get($p->id)->get($date->toDateString())));
+        $summed = ExpectedIncomeCalculator::sum($pooled->all(), $sellingKeys, $operatingKeys);
+        // Every product now gets a card (2026-10-06), but the per-product
+        // Operating Costs/Tax Allocation share only applies to a FLAGGED
+        // product — see buildSummaryRow()'s identical gate/doc comment.
+        if (!$groupProducts->first()->has_cost_allocation) {
+            return $summed;
+        }
+        $summed = ExpectedIncomeCalculator::withOverriddenOperatingCosts($summed, $productCardOverridesForRange);
+
+        return ExpectedIncomeCalculator::withOverriddenTaxAllocation($summed, $productCardTaxAllocationForRange);
+    }
+
+    /** Actual Income (2026-12-09, "automated but editable" from Gross Sales
+     *  to every Operating Cost): each TSA product card's typed `lines` as
+     *  ExpectedIncomeCalculator::withAdjustments() deltas against that
+     *  card's own automated figures, computed exactly as the team view
+     *  computes the card. [['tsa_id', 'product_id', 'adj', 'net' (Net
+     *  Income change)]]. Rollups (TSA, team, TELESALES) add up the deltas
+     *  of the cards under them. Only for a whole Actual Income month (1st
+     *  of the month through its end, or today) — never on Expected Income
+     *  (forRange() is empty there) or a partial range. */
+    private static function actualAdjustments(string $dateFrom, string $dateTo): \Illuminate\Support\Collection
+    {
+        $monthStart = Carbon::parse($dateFrom)->startOfMonth();
+        $fullMonth = $dateFrom === $monthStart->toDateString()
+            && $dateTo >= min($monthStart->copy()->endOfMonth()->toDateString(), today()->toDateString());
+        if (!$fullMonth) {
+            return collect();
+        }
+        $overrides = \App\Support\ActualIncomeOverrides::forRange($dateFrom, $dateTo)
+            ->filter(fn ($o) => array_filter($o->lines ?? [], fn ($v) => $v !== null) !== []);
+        if ($overrides->isEmpty()) {
+            return collect();
+        }
+
+        return \App\Support\RequestMemo::remember("actual_income.adjustments.{$dateFrom}.{$dateTo}", function () use ($overrides, $dateFrom, $dateTo) {
+            $controller = new self();
+            $sellingKeys = array_keys(ExpectedIncomeCalculator::sellingCostRows());
+            $operatingKeys = array_keys(ExpectedIncomeCalculator::operatingCostRows());
+            $dates = collect(iterator_to_array(Carbon::parse($dateFrom)->daysUntil(Carbon::parse($dateTo))));
+            $teamsConfig = Teams::config();
+            $raws = [];
+
+            return $overrides->map(function ($o) use ($controller, $sellingKeys, $operatingKeys, $dates, $dateFrom, $dateTo, $teamsConfig, &$raws) {
+                $tsa = TsaShift::find($o->tsa_id);
+                if (!$tsa) {
+                    return null;
+                }
+                $teamSlug = collect($teamsConfig)->search(fn ($t) => $t['order_team'] === $tsa->team);
+                $products = self::productsForTeam(self::reportProducts(), $teamSlug === false ? 'all' : (string) $teamSlug, $teamsConfig);
+                $group = ProductGrouping::rows($products, fn () => null)->first(fn ($row) => $row['products']->contains('id', $o->product_id));
+                if (!$group) {
+                    return null;
+                }
+                $rawKey = $tsa->id . '|' . $products->pluck('id')->implode(',');
+                $raws[$rawKey] ??= $controller->rawByProductAndDate($products, $tsa->id, $dates, $dateFrom, $dateTo, $sellingKeys, $operatingKeys,
+                    $controller->leadCountsByProductAndDate($products, $dates, $dateFrom, $dateTo),
+                    $controller->grossSalesByProductAndDate($products, $dates, $dateFrom, $dateTo))['raw'];
+                ['p' => $p, 'pt' => $pt] = self::tsaCardOverridesForDates($tsa, $dates);
+                $auto = self::tsaRangeProductCard($group['products'], $raws[$rawKey], $dates, $sellingKeys, $operatingKeys, $p, (float) $pt);
+                $adj = \App\Support\ActualIncomeOverrides::adjustmentsFor($auto, $o);
+
+                return [
+                    'tsa_id' => $tsa->id,
+                    'product_id' => $o->product_id,
+                    'adj' => $adj,
+                    'net' => ExpectedIncomeCalculator::withAdjustments($auto, $adj)['net_income'] - $auto['net_income'],
+                ];
+            })->filter()->values();
+        });
+    }
+
+    /** actualAdjustments() records for $tsaIds (null = every TSA) on any
+     *  of $products, added up. */
+    private static function adjustmentsWhere(\Illuminate\Support\Collection $records, ?array $tsaIds, $products): array
+    {
+        if ($records->isEmpty()) {
+            return [];
+        }
+        $productIds = collect($products)->pluck('id')->all();
+
+        return \App\Support\ActualIncomeOverrides::sumAdjustments($records
+            ->filter(fn ($r) => ($tsaIds === null || in_array($r['tsa_id'], $tsaIds)) && in_array($r['product_id'], $productIds))
+            ->pluck('adj'));
     }
 
     /** tsaCardOverrides() summed day by day across $dates. */
@@ -1565,8 +1670,9 @@ class ExpectedIncomeController extends Controller
         // Pick a 1-day range to get editable inputs back, same as the ALL
         // view (see buildAllDailyRows()'s own doc comment on this).
         $isRangeSummed = $dates->count() > 1;
+        $actualAdjustments = $isRangeSummed ? self::actualAdjustments($dateFrom, $dateTo) : collect();
 
-        $tsaRows = $tsas->map(function (TsaShift $tsa) use ($products, $dates, $dateFrom, $dateTo, $sellingKeys, $operatingKeys, $isRangeSummed, $leadCounts, $grossSalesAndOrders) {
+        $tsaRows = $tsas->map(function (TsaShift $tsa) use ($products, $dates, $dateFrom, $dateTo, $sellingKeys, $operatingKeys, $isRangeSummed, $leadCounts, $grossSalesAndOrders, $actualAdjustments) {
             ['raw' => $rawByProductAndDate, 'entriesByKey' => $entriesByKey] = $this->rawByProductAndDate($products, $tsa->id, $dates, $dateFrom, $dateTo, $sellingKeys, $operatingKeys, $leadCounts, $grossSalesAndOrders);
             // A 0-day TSA's own share of every shared pool cost is zeroed
             // here too (2026-10-06, follow-up to the Salaries-only fix
@@ -1609,25 +1715,18 @@ class ExpectedIncomeController extends Controller
                 ['p' => $productCardOverridesForRange, 'o' => $overviewCardOverridesForRange, 'pt' => $productCardTaxAllocationForRange, 'ot' => $overviewCardTaxAllocationForRange]
                     = self::tsaCardOverridesForDates($tsa, $dates);
 
-                $rangeRows = ProductGrouping::rows($products, function ($groupProducts) use ($rawByProductAndDate, $dates, $sellingKeys, $operatingKeys, $productCardOverridesForRange, $productCardTaxAllocationForRange) {
-                    $pooled = $groupProducts->flatMap(fn (Product $p) => $dates->map(fn ($date) => $rawByProductAndDate->get($p->id)->get($date->toDateString())));
-                    $summed = ExpectedIncomeCalculator::sum($pooled->all(), $sellingKeys, $operatingKeys);
-                    // Every product now gets a card (2026-10-06), but the
-                    // per-product Operating Costs/Tax Allocation share only
-                    // applies to a FLAGGED product — see buildSummaryRow()'s
-                    // identical gate/doc comment for the full reasoning.
-                    if (!$groupProducts->first()->has_cost_allocation) {
-                        return $summed;
-                    }
-                    $summed = ExpectedIncomeCalculator::withOverriddenOperatingCosts($summed, $productCardOverridesForRange);
-                    return ExpectedIncomeCalculator::withOverriddenTaxAllocation($summed, $productCardTaxAllocationForRange);
-                });
+                // Actual Income's typed lines (2026-12-09) on top of the
+                // automated card — see actualAdjustments().
+                $rangeRows = ProductGrouping::rows($products, fn ($groupProducts) => ExpectedIncomeCalculator::withAdjustments(
+                    self::tsaRangeProductCard($groupProducts, $rawByProductAndDate, $dates, $sellingKeys, $operatingKeys, $productCardOverridesForRange, $productCardTaxAllocationForRange),
+                    self::adjustmentsWhere($actualAdjustments, [$tsa->id], $groupProducts)
+                ));
                 // Gross Sales (2026-10-10) — same pre-sum() top-up as
                 // $dailyOverallTotals' own identical fix below (the
                 // single-day case), same reasoning, just for the whole
                 // selected range at once via a plain BETWEEN query instead
                 // of one call per date.
-                $rangeOverallTotal = (function () use ($products, $dates, $rawByProductAndDate, $sellingKeys, $operatingKeys, $overviewCardOverridesForRange, $overviewCardTaxAllocationForRange, $tsa, $dateFrom, $dateTo) {
+                $rangeOverallTotal = (function () use ($products, $dates, $rawByProductAndDate, $sellingKeys, $operatingKeys, $overviewCardOverridesForRange, $overviewCardTaxAllocationForRange, $tsa, $dateFrom, $dateTo, $actualAdjustments) {
                     $rangeRaw = $products->flatMap(fn (Product $p) => $dates->map(fn ($date) => $rawByProductAndDate->get($p->id)->get($date->toDateString())))->all();
                     $pooledGrossSales = (float) array_sum(array_column($rangeRaw, 'gross_sales'));
                     $grossSalesGap = $this->tsaUpsellGrossSales($tsa, $dateFrom, $dateTo) - $pooledGrossSales;
@@ -1645,7 +1744,9 @@ class ExpectedIncomeController extends Controller
                     }
                     $summed = ExpectedIncomeCalculator::sum($rangeRaw, $sellingKeys, $operatingKeys);
                     $summed = ExpectedIncomeCalculator::withOverriddenOperatingCosts($summed, $overviewCardOverridesForRange);
-                    return ExpectedIncomeCalculator::withOverriddenTaxAllocation($summed, $overviewCardTaxAllocationForRange);
+                    $summed = ExpectedIncomeCalculator::withOverriddenTaxAllocation($summed, $overviewCardTaxAllocationForRange);
+
+                    return ExpectedIncomeCalculator::withAdjustments($summed, self::adjustmentsWhere($actualAdjustments, [$tsa->id], $products));
                 })();
 
                 return [

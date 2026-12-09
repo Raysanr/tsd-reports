@@ -14,8 +14,8 @@
 @php($isProductCostAuto = $col['key'] === 'product_cost' && \App\Support\DataSet::isPartners())
 <div class="grid grid-cols-[1fr_6.5rem_3.5rem] gap-x-2 items-center py-1">
     <span class="{{ ($col['blue'] ?? false) ? 'text-blue-600 dark:text-blue-400' : 'text-ink-muted dark:text-slate-400' }}">{{ $col['label'] }}</span>
-    @if(($actualEditable ?? false) && $col['key'] === 'product_cost')
-        {!! $actualInput('product_cost', (float) $d['product_cost'], true) !!}
+    @if($actualEditable ?? false)
+        {!! $actualInput($col['key'], (float) $d[$col['key']], true) !!}
     @elseif(($editable ?? false) && !$isTaxAllocationLocked && !$isProductCostAuto)
         <input type="text" inputmode="decimal" value="{{ number_format($entry?->{$col['key']} ?? 0, 2) }}"
                data-field="{{ $col['key'] }}" data-money="1" @if($locked ?? false) disabled @endif

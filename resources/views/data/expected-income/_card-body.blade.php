@@ -39,14 +39,15 @@
 @php($isPartnersPnl = \App\Support\ExpectedIncomeCalculator::partnershipShareRate() !== null)
 <div class="px-5 py-4 font-mono text-[13px] space-y-2 border-b border-line dark:border-slate-700">
 <?php
-    // Actual Income (2026-11-17): Number of Orders, Product Cost and
-    // Fulfillment Fee are automated but editable on a TSA's product card.
-    // The input shows the current value; a typed value is saved as an
-    // override (amber border), and clearing the field returns to automatic.
+    // Actual Income (2026-11-17, every line from Gross Sales to every
+    // Operating Cost since 2026-12-09): automated but editable on a TSA's
+    // product card. The input shows the current value; a typed value is
+    // saved as an override (amber border), and clearing the field returns
+    // to automatic.
     $actualEditable = $actualEditable ?? false;
     $actualOverride = $actualOverride ?? null;
     $actualInput = function (string $key, float $value, bool $money) use ($actualOverride) {
-        $isOverridden = $actualOverride?->{$key} !== null;
+        $isOverridden = $actualOverride?->typed($key) !== null;
         $cls = 'ei-field ei-actual-field w-full text-right bg-slate-50 dark:bg-slate-800 border rounded-md px-1.5 py-0.5 text-xs font-semibold text-ink dark:text-slate-100 focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none '
             . ($isOverridden ? 'border-amber-500 dark:border-amber-400' : 'border-line dark:border-slate-700');
         $title = $isOverridden ? 'Edited — clear the field to use the automatic value' : 'Automatic — type to override';
@@ -174,6 +175,8 @@
             <input type="text" inputmode="decimal" value="{{ number_format($entry?->gross_sales ?? 0, 2) }}"
                    data-field="gross_sales" data-money="1" @if($locked ?? false) disabled @endif
                    class="ei-field w-full text-right bg-slate-50 dark:bg-slate-800 border border-line dark:border-slate-700 rounded-md px-1.5 py-0.5 font-semibold text-ink dark:text-slate-100 focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none{{ $lockedInputClass }}">
+        @elseif($actualEditable)
+            {!! $actualInput('gross_sales', (float) $d['gross_sales'], true) !!}
         @else
             <span data-out="gross_sales" class="text-right font-semibold text-ink dark:text-slate-100">{{ $fmtMoney($d['gross_sales']) }}</span>
         @endif
@@ -196,6 +199,8 @@
             <input type="text" inputmode="decimal" value="{{ number_format($entry?->cancelled ?? 0, 2) }}"
                    data-field="cancelled" data-money="1" @if($locked ?? false) disabled @endif
                    class="ei-field w-full text-right bg-slate-50 dark:bg-slate-800 border border-line dark:border-slate-700 rounded-md px-1.5 py-0.5 font-semibold text-red-600 dark:text-red-400 focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none{{ $lockedInputClass }}">
+        @elseif($actualEditable)
+            {!! $actualInput('cancelled', (float) $d['cancelled'], true) !!}
         @else
             <span data-out="cancelled" class="text-right font-semibold text-red-600 dark:text-red-400">{{ $fmtMoney($d['cancelled']) }}</span>
         @endif
@@ -216,7 +221,11 @@
     @php($tone = ($col['green'] ?? false) ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400')
     <div class="grid grid-cols-[1fr_6.5rem_3.5rem] gap-x-2 items-center py-1">
         <span class="{{ $tone }}">{{ $col['label'] }}</span>
+        @if($actualEditable)
+            {!! $actualInput($col['key'], (float) $d[$col['key']], true) !!}
+        @else
         <span data-out="{{ $col['key'] }}" class="text-right font-semibold {{ $tone }}">{{ $fmtMoney($d[$col['key']]) }}</span>
+        @endif
         <span data-out="{{ $col['key'] }}_pct" class="text-right text-ink-muted dark:text-slate-500 text-xs">{{ $fmtPct($d[$col['key'] . '_pct']) }}</span>
     </div>
     @endforeach
@@ -256,8 +265,8 @@
         <span class="text-ink-muted dark:text-slate-400 flex items-center gap-1">
             {{ $label }}
         </span>
-        @if($actualEditable && $key === 'fulfillment_fee')
-            {!! $actualInput('fulfillment_fee', (float) ($d['selling_lines'][$key] ?? 0), true) !!}
+        @if($actualEditable)
+            {!! $actualInput($key, (float) ($d['selling_lines'][$key] ?? 0), true) !!}
         @elseif(($editable ?? false) && !$isNonEditable)
             <input type="text" inputmode="decimal" value="{{ number_format($d['selling_lines'][$key] ?? 0, 2) }}"
                    data-field="{{ $key }}" data-money="1" @if($isCustom) data-custom="1" @endif @if($locked ?? false) disabled @endif
@@ -334,7 +343,9 @@
         <span class="{{ $isBlue ? 'text-blue-600 dark:text-blue-400' : 'text-ink-muted dark:text-slate-400' }} flex items-center gap-1">
             {{ $label }}
         </span>
-        @if(($editable ?? false) && !$isOperatingCostLocked)
+        @if($actualEditable)
+            {!! $actualInput($key, (float) ($d['operating_lines'][$key] ?? 0), true) !!}
+        @elseif(($editable ?? false) && !$isOperatingCostLocked)
             <input type="text" inputmode="decimal" value="{{ number_format($d['operating_lines'][$key] ?? 0, 2) }}"
                    data-field="{{ $key }}" data-money="1" @if($isCustom) data-custom="1" @endif @if($locked ?? false) disabled @endif
                    class="ei-field w-full text-right bg-slate-50 dark:bg-slate-800 border border-line dark:border-slate-700 rounded-md px-1.5 py-0.5 text-xs font-semibold {{ $isBlue ? 'text-blue-600 dark:text-blue-400' : 'text-ink dark:text-slate-100' }} focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none{{ $lockedInputClass }}">

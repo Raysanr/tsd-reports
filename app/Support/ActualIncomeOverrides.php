@@ -86,6 +86,58 @@ class ActualIncomeOverrides
         return array_intersect_key(self::apply($base, $override), array_flip(['number_of_orders_adj', 'product_cost_adj', 'fulfillment_fee_adj']));
     }
 
+    /** The ExpectedIncomeCalculator::withAdjustments() deltas that turn one
+     *  card's automated, already-derived row ($auto) into its typed `lines`
+     *  (2026-12-09). Worked out in cascade order: Delivered's delta is on
+     *  top of the remainder left by the other typed revenue lines, COD
+     *  Fee's on top of Delivered × rate. */
+    public static function adjustmentsFor(array $auto, ?ActualIncomeOverride $override): array
+    {
+        $lines = array_filter($override?->lines ?? [], fn ($v) => $v !== null);
+        if ($lines === []) {
+            return [];
+        }
+
+        $adj = [];
+        foreach (['gross_sales', 'cancelled', 'unfulfilled', 'fulfilled', 'returns', 'tax_allocation'] as $key) {
+            if (array_key_exists($key, $lines)) {
+                $adj[$key] = (float) $lines[$key] - (float) $auto[$key];
+            }
+        }
+        $value = fn (string $key) => (float) $auto[$key] + ($adj[$key] ?? 0.0);
+        $remainder = $value('gross_sales') - $value('cancelled') - $value('unfulfilled') - $value('fulfilled') - $value('returns');
+        if (array_key_exists('delivered', $lines)) {
+            $adj['delivered'] = (float) $lines['delivered'] - $remainder;
+        }
+        $delivered = array_key_exists('delivered', $lines) ? (float) $lines['delivered'] : $remainder;
+
+        foreach (['selling_lines', 'operating_lines'] as $section) {
+            foreach (collect($auto[$section] ?? [])->all() as $key => $autoValue) {
+                if (!array_key_exists($key, $lines) || in_array($key, ActualIncomeOverride::FIELDS, true)) {
+                    continue;
+                }
+                $adj[$key] = $key === 'cod_fee'
+                    ? (float) $lines[$key] - $delivered * ExpectedIncomeCalculator::COD_FEE_RATE_OF_DELIVERED
+                    : (float) $lines[$key] - (float) $autoValue;
+            }
+        }
+
+        return $adj;
+    }
+
+    /** Adds up several cards' adjustments, key by key. */
+    public static function sumAdjustments(iterable $adjustments): array
+    {
+        $sum = [];
+        foreach ($adjustments as $adj) {
+            foreach ($adj as $key => $v) {
+                $sum[$key] = ($sum[$key] ?? 0.0) + (float) $v;
+            }
+        }
+
+        return $sum;
+    }
+
     /** Adds *_adj deltas to one raw row whose number_of_orders/product_cost
      *  are already the automated values. */
     public static function apply(array $row, ?ActualIncomeOverride $override): array
