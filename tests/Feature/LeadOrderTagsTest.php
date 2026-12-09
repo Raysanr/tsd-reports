@@ -40,7 +40,7 @@ class LeadOrderTagsTest extends TestCase
         ]);
     }
 
-    public function test_the_leads_table_shows_a_compact_tag_count_badge_carrying_the_real_tags_and_colors(): void
+    public function test_the_leads_table_shows_the_real_tags_inline_with_their_colors(): void
     {
         $gemma = TsaShift::where('tsa_key', 'Gemma')->first();
         $lead  = $this->leadFor($gemma);
@@ -60,12 +60,9 @@ class LeadOrderTagsTest extends TestCase
         $response = $this->actingAs($user)->get(route('calls.leads.index'));
 
         $response->assertOk();
-        $response->assertSee('real-tags-badge', false);
-        // Real-tag data now travels in the badge's data-tags JSON, not inline
-        // chips (follow-up fix, 2026-08-22: inline chips made a row with several
-        // tags taller than every other row) — the panel that renders them is
-        // populated client-side from this payload, so its presence here is what
-        // proves the read side actually works.
+        // Tags render inline as POS-style chips again (2026-12-09), not behind
+        // a click-to-open count badge.
+        $response->assertDontSee('real-tags-badge', false);
         $response->assertSee('GEMMA');
         $response->assertSee('NOT ANSWERING - EYECARE');
         $response->assertSee('#123456', false);

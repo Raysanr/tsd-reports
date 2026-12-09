@@ -48,6 +48,7 @@
                 <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Order ID</th>
                 <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Customer</th>
                 <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Phone</th>
+                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Tag</th>
                 <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Product</th>
                 @if(auth()->user()->isAtLeastAdmin())
                 <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">TSA</th>
@@ -56,8 +57,6 @@
                 @if($view === 'callbacks')
                 <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Callback due</th>
                 @endif
-                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Outcome</th>
-                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Save</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
@@ -220,6 +219,30 @@
                         @endif
                     </div>
                 </td>
+                <td data-label="Tag" class="px-4 py-3">
+                    {{-- Real order tags shown inline, POS-style (explicit
+                         request, 2026-12-09: rename Outcome → Tag, sit next
+                         to Phone, show the chips directly instead of a
+                         click-to-open count badge, same as Pancake POS's own
+                         Tag column). Each chip is truncated (full name in the
+                         title tooltip) so long CRD/segmentation tags don't
+                         blow up row height. Adding/removing tags and logging
+                         the outcome happen in the lead modal (its own Save),
+                         so the old in-row picker + Save column are gone. --}}
+                    @php $realTags = $orderTags[$lead->pancake_order_id] ?? []; @endphp
+                    @if(count($realTags))
+                    <div class="flex flex-wrap gap-1 max-w-[18rem]">
+                        @foreach($realTags as $tagName)
+                        <span title="{{ $tagName }}" class="inline-flex items-center gap-1.5 max-w-[11rem] px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-sans font-medium text-slate-700 dark:text-slate-200">
+                            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color: {{ $tagColors[strtolower($tagName)] ?? '#334155' }}"></span>
+                            <span class="truncate">{{ $tagName }}</span>
+                        </span>
+                        @endforeach
+                    </div>
+                    @else
+                    <span class="text-slate-300 dark:text-slate-600">—</span>
+                    @endif
+                </td>
                 <td data-label="Product" class="px-4 py-3 text-slate-600 dark:text-slate-300">
                     {{-- Variation badge, POS-style (explicit request,
                          2026-09-03: "5 Pterygium Drops" like the POS shows) —
@@ -300,109 +323,6 @@
                 @if($view === 'callbacks')
                 <td data-label="Callback due" class="px-4 py-3 text-red-600 dark:text-red-400 font-semibold">{{ $lead->callback_at?->format('M j, g:i A') }}</td>
                 @endif
-                <td data-label="Outcome" class="px-4 py-3">
-                    {{-- Real order tags (explicit request, 2026-08-22) — mirrors
-                         Pancake POS's own tag chips (color dot + name + × remove),
-                         reading the order's ACTUAL current tag list
-                         (\App\Models\Order::raw_tags, synced locally — same "trust
-                         the periodic sync" convention as the Status pill above) —
-                         distinct from the disposition-picker below, which only
-                         reflects what a TSA is choosing to log as THIS call's
-                         outcome, not everything already on the order (TSA
-                         assignment tag, product tag, any earlier upsell tag, etc).
-                         Shown as a compact count badge, not inline chips (follow-up
-                         fix, 2026-08-22: inline chips made a row with several real
-                         tags visibly taller than every other row, breaking the
-                         table's uniform row height) — click opens the shared
-                         floating #realTagsPanel (calls/partials/modals.blade.php),
-                         same anchored-panel pattern as the Status pill's own
-                         dropdown, where the full list + remove × actually lives.
-                         Removing one writes live to Pancake (LeadController::
-                         removeTag(), same GET-then-PUT pattern as every other order
-                         mutation on this page) — see calls.js' delegated
-                         .real-tag-remove click handler. --}}
-                    @php
-                        $realTags = $orderTags[$lead->pancake_order_id] ?? [];
-                        $realTagsPayload = collect($realTags)->map(fn ($t) => ['name' => $t, 'color' => $tagColors[strtolower($t)] ?? '#94a3b8'])->values();
-                    @endphp
-                    @if(count($realTags))
-                    <button type="button" onclick="openRealTagsPanel(event, this)"
-                            data-lead-id="{{ $lead->id }}" data-tags="{{ $realTagsPayload->toJson() }}"
-                            class="real-tags-badge inline-flex items-center gap-1 px-1.5 py-0.5 mb-1.5 rounded-full text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z"/>
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z"/>
-                        </svg>
-                        {{ count($realTags) }}
-                    </button>
-                    @endif
-                    @if($lead->status === 'called')
-                        <span class="text-slate-700 dark:text-slate-200 font-semibold">{{ $lead->disposition }}</span>
-                        @if($lead->notes)
-                        <p class="text-slate-400 text-xs mt-0.5">{{ $lead->notes }}</p>
-                        @endif
-                    @elseif($lead->tsa_id && (auth()->user()->isAtLeastAdmin() || $lead->tsa_id === auth()->user()->tsa_id))
-                        {{-- Save button lives in its own last column now (explicit
-                             request, 2026-08-17) — the <form> itself still only
-                             wraps the tag picker + callback input, and the button
-                             references it by id via the form="" attribute, which
-                             is valid HTML5 and fires the exact same 'submit' event
-                             the .disposition-form listener in calls.js already
-                             expects (e.target is still the <form>, regardless of
-                             which associated button triggered it). --}}
-                        <form method="POST" action="{{ route('calls.leads.disposition', $lead) }}"
-                              id="disposition-form-{{ $lead->id }}" class="flex items-center gap-2 disposition-form">
-                            @csrf
-                            <div class="disposition-picker w-36" data-lead-id="{{ $lead->id }}">
-                                <div class="disposition-selected-chips flex flex-wrap gap-1 empty:hidden mb-1"></div>
-                                <input type="hidden" name="disposition" class="disposition-hidden-input">
-                                <button type="button" onclick="openOutcomeTagModal(this.closest('.disposition-picker'))"
-                                        class="inline-flex items-center gap-1 text-xs font-mono text-slate-500 dark:text-slate-400 hover:text-primary-dark border border-dashed border-slate-300 dark:border-slate-600 hover:border-primary rounded-lg px-2 py-1.5 cursor-pointer">
-                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
-                                    </svg>
-                                    Add tag
-                                </button>
-                            </div>
-                            {{-- Time-only, not datetime-local (explicit request,
-                                 2026-09-22: "there's no date should be only
-                                 time" — a callback is always today, so making
-                                 the TSA also pick a date was one extra,
-                                 pointless step; a bare "HH:MM" string still
-                                 parses correctly server-side, Carbon::parse()
-                                 defaults a time-only string to today's date,
-                                 same as updateDisposition()'s own fallback
-                                 already assumes). The .callback-at-preview
-                                 span (explicit request, same day: "i want to
-                                 make it like when they set it there will be
-                                 like they can see the time of they should
-                                 call that customer" — the TSA picking a raw
-                                 HH:MM value had no readable confirmation
-                                 anywhere until AFTER saving) is populated live
-                                 by updateCallbackAtPreview() in calls.js on
-                                 every 'input' event, formatted the same
-                                 "M j, g:i A" style the Callbacks column/detail
-                                 modal already use for a SAVED callback_at, so
-                                 the picker and the saved display read
-                                 identically. --}}
-                            <input type="time" name="callback_at"
-                                   class="callback-at-input hidden text-xs font-mono border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-yellow-500">
-                            <span class="callback-at-preview hidden text-xs font-mono text-red-600 dark:text-red-400 font-semibold whitespace-nowrap"></span>
-                        </form>
-                    @else
-                        <span class="text-slate-300 dark:text-slate-600">—</span>
-                    @endif
-                </td>
-                <td class="px-4 py-3">
-                    @if($lead->status !== 'called' && $lead->tsa_id && (auth()->user()->isAtLeastAdmin() || $lead->tsa_id === auth()->user()->tsa_id))
-                    <button type="submit" form="disposition-form-{{ $lead->id }}"
-                            class="text-xs font-semibold text-white bg-primary hover:bg-primary-dark rounded-lg px-3 py-1.5 cursor-pointer">
-                        Save
-                    </button>
-                    @else
-                        <span class="text-slate-300 dark:text-slate-600">—</span>
-                    @endif
-                </td>
             </tr>
             @endforeach
         </tbody>
