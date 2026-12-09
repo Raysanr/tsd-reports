@@ -139,73 +139,27 @@ class PancakeConversationApi
     }
 
     /**
-     * The conversation's Messenger tags, the "Pancake tags:" row in Pancake
-     * POS's own Customer card (explicit request, 2026-12-09) — a different
-     * catalog from the POS ORDER tags (see the class comment), read-only
-     * here. Returns [['name' => ..., 'color' => ?string], ...]; [] when the
-     * page has no token, nothing is tagged, or Pancake's reply carries no
-     * tag field this recognises. Cached 60 s per conversation.
-     *
-     * Confirmed live (2026-12-09 prod probe): the messages reply has no
-     * conversation-level tag field; the tags live on the customer,
-     * `customers[].tags`, as ids into the page catalog GET /pages/{id}/tags
-     * ({tags: [{id, text, color, lighten_color}]}). Every customer on the
-     * conversation is read, duplicates dropped. Tag objects
-     * ({id,text|name,color}) are accepted too, and the old top-level spots
-     * are still tried as a fallback; the reply's keys are logged once a
-     * day when no tag field is found at all.
+     * The page's Messenger tag colors by lower-cased name, for the lead
+     * modal's "Pancake tags:" row (2026-12-09). The tag NAMES come from the
+     * POS order itself (customer.conversation_tags, see
+     * LeadController::conversationTags()); only the colors live here.
+     * [] when the page has no working token. Cached via pageTagCatalog().
      */
-    public function getConversationTags(string $pageId, string $conversationId): array
+    public function pageTagColors(string $pageId): array
     {
-        return Cache::remember("pancake_conv_tags.{$pageId}.{$conversationId}", 60, function () use ($pageId, $conversationId) {
-            $body = $this->pageGet($pageId, "/conversations/{$conversationId}/messages");
-            if ($body === null) {
-                return [];
+        $out = [];
+        foreach ($this->pageTagCatalog($pageId) as [$name, $color]) {
+            if (is_string($name) && $name !== '' && is_string($color) && $color !== '') {
+                $out[strtolower($name)] = $color;
             }
+        }
 
-            $refs = null;
-            $customerTags = collect($body['customers'] ?? [])->filter(fn ($c) => is_array($c) && is_array($c['tags'] ?? null));
-            if ($customerTags->isNotEmpty()) {
-                $refs = $customerTags->flatMap(fn ($c) => $c['tags'])->all();
-            }
-            foreach ($refs === null ? [$body['tags'] ?? null, $body['conversation']['tags'] ?? null, $body['conv_tags'] ?? null] : [] as $candidate) {
-                if (is_array($candidate)) {
-                    $refs = $candidate;
-                    break;
-                }
-            }
-            if ($refs === null) {
-                if (Cache::add('pancake_conv_tags.logged.' . today()->toDateString(), 1, now()->endOfDay())) {
-                    Log::info('PancakeConversationApi: no conversation tag field found', ['page_id' => $pageId, 'keys' => array_keys($body)]);
-                }
-                return [];
-            }
-
-            $catalog = null;
-            $tags = [];
-            foreach ($refs as $ref) {
-                if (is_array($ref)) {
-                    $ref = $ref['tag'] ?? $ref;
-                    $name = $ref['text'] ?? $ref['name'] ?? null;
-                    $color = $ref['color'] ?? null;
-                    if ($name === null && isset($ref['id'])) {
-                        $catalog ??= $this->pageTagCatalog($pageId);
-                        [$name, $color] = $catalog[(string) $ref['id']] ?? [null, null];
-                    }
-                } else {
-                    $catalog ??= $this->pageTagCatalog($pageId);
-                    [$name, $color] = $catalog[(string) $ref] ?? [null, null];
-                }
-                if ($name !== null && $name !== '') {
-                    $tags[] = ['name' => (string) $name, 'color' => is_string($color) && $color !== '' ? $color : null];
-                }
-            }
-
-            return array_values(collect($tags)->unique('name')->all());
-        });
+        return $out;
     }
 
-    /** The page's Messenger tag catalog, id => [name, color]. Cached 10 min. */
+    /** The page's Messenger tag catalog, id => [name, color], from GET
+     *  /pages/{id}/tags ({tags: [{id, text, color, lighten_color}]},
+     *  confirmed live 2026-12-09). Cached 10 min. */
     private function pageTagCatalog(string $pageId): array
     {
         return Cache::remember("pancake_page_tag_catalog.{$pageId}", 600, function () use ($pageId) {

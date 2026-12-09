@@ -653,6 +653,12 @@ class PancakeOrderTagApi
         return [
             'items'    => $order['items'] ?? [],
             'tags'     => $order['tags'] ?? [],
+            // The customer's Messenger conversation tags, the "Pancake
+            // tags:" row of Pancake POS's Customer card, as plain names
+            // (confirmed live 2026-12-09 on order 1404208). Pancake's
+            // public conversation API has no per-conversation read for
+            // these, the order carries them.
+            'conversation_tags' => array_values(array_filter((array) ($order['customer']['conversation_tags'] ?? []), 'is_string')),
             // Delivery (explicit follow-up request, 2026-08-25: "add
             // delivery to this like in the POS") — confirmed against a
             // real live order's own raw response: shipping_address is

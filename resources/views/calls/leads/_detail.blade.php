@@ -441,7 +441,7 @@
                      the modal opens (initConversationTags() in calls.js) so
                      the Pancake call never slows the modal; stays hidden
                      when there are none. --}}
-                @if($lead->pancake_page_id && $lead->pancake_conversation_id)
+                @if($lead->pancake_order_id)
                 <div id="convTagsRow" data-lead-id="{{ $lead->id }}" class="hidden mt-3 flex-wrap items-center gap-1.5">
                     <span class="text-xs text-slate-500 dark:text-slate-400 mr-0.5">Pancake tags:</span>
                     <span data-conv-tags class="contents"></span>

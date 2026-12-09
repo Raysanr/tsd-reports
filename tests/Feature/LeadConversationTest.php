@@ -160,52 +160,48 @@ class LeadConversationTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_customer_tag_ids_resolve_through_the_page_tag_catalog_without_duplicates(): void
+    public function test_pancake_tags_come_from_the_orders_conversation_tags_colored_by_the_page_catalog(): void
     {
+        \App\Models\Setting::set('pancake_api_key', 'test-key');
+        \App\Models\Setting::set('shop_id', '30037101');
         $lead = $this->leadWithConversation();
         $user = User::factory()->create(['role' => 'tsa', 'tsa_id' => $lead->tsa_id]);
         PancakePageToken::create(['page_id' => '123', 'page_access_token' => 'cached-token']);
         Http::fake([
-            'pages.fm/api/public_api/v1/pages/123/conversations/conv-1/messages*' => Http::response(['success' => true, 'messages' => [], 'customers' => [['id' => 'c1', 'tags' => [7, 9, 404]], ['id' => 'c2', 'tags' => [7]]]], 200),
-            'pages.fm/api/public_api/v1/pages/123/tags*' => Http::response(['success' => true, 'tags' => [
-                ['id' => 7, 'text' => 'FLAGGED', 'color' => '#6d28d9'],
-                ['id' => 9, 'text' => 'CALLED/CVC', 'color' => '#4c1d95'],
-            ]], 200),
+            'pos.pages.fm/api/v1/shops/*/orders/c1*' => Http::response(['data' => [
+                'items' => [], 'tags' => [],
+                'customer' => ['conversation_tags' => ['ALDEN', 'AI ENCODE', 'PTERYLIEF', 'FLAGGED']],
+            ]]),
+            'pages.fm/api/public_api/v1/pages/123/tags*' => Http::response(['tags' => [
+                ['id' => 44, 'text' => 'FLAGGED', 'color' => '#5306b1'],
+                ['id' => 45, 'text' => 'PTERYLIEF', 'color' => '#4b5577'],
+                ['id' => 49, 'text' => 'AI ENCODE', 'color' => '#f397f3'],
+            ]]),
         ]);
 
         $this->actingAs($user)->getJson(route('calls.leads.conversation-tags', $lead))
             ->assertOk()
             ->assertExactJson(['tags' => [
-                ['name' => 'FLAGGED', 'color' => '#6d28d9'],
-                ['name' => 'CALLED/CVC', 'color' => '#4c1d95'],
+                ['name' => 'ALDEN', 'color' => null],
+                ['name' => 'AI ENCODE', 'color' => '#f397f3'],
+                ['name' => 'PTERYLIEF', 'color' => '#4b5577'],
+                ['name' => 'FLAGGED', 'color' => '#5306b1'],
             ]]);
     }
 
-    public function test_conversation_tags_accept_inline_tag_objects(): void
+    public function test_pancake_tags_are_empty_without_calling_the_page_api_when_the_order_has_none(): void
     {
+        \App\Models\Setting::set('pancake_api_key', 'test-key');
+        \App\Models\Setting::set('shop_id', '30037101');
         $lead = $this->leadWithConversation();
         $user = User::factory()->create(['role' => 'tsa', 'tsa_id' => $lead->tsa_id]);
-        PancakePageToken::create(['page_id' => '123', 'page_access_token' => 'cached-token']);
-        Http::fake([
-            'pages.fm/api/public_api/v1/pages/123/conversations/conv-1/messages*' => Http::response(['conversation' => ['tags' => [['id' => 1, 'text' => 'FRANCIS', 'color' => '#1e3a5f']]]], 200),
-        ]);
-
-        $this->actingAs($user)->getJson(route('calls.leads.conversation-tags', $lead))
-            ->assertOk()
-            ->assertExactJson(['tags' => [['name' => 'FRANCIS', 'color' => '#1e3a5f']]]);
-    }
-
-    public function test_conversation_tags_are_empty_when_pancake_sends_no_tag_field(): void
-    {
-        $lead = $this->leadWithConversation();
-        $user = User::factory()->create(['role' => 'tsa', 'tsa_id' => $lead->tsa_id]);
-        PancakePageToken::create(['page_id' => '123', 'page_access_token' => 'cached-token']);
-        Http::fake(['pages.fm/*' => Http::response(['success' => true, 'messages' => []], 200)]);
+        Http::fake(['pos.pages.fm/*' => Http::response(['data' => ['items' => [], 'tags' => []]])]);
 
         $this->actingAs($user)->getJson(route('calls.leads.conversation-tags', $lead))->assertOk()->assertExactJson(['tags' => []]);
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'public_api'));
     }
 
-    public function test_conversation_tags_are_forbidden_for_another_tsas_lead(): void
+    public function test_pancake_tags_are_forbidden_for_another_tsas_lead(): void
     {
         $mariel = TsaShift::where('tsa_key', 'Mariel')->first();
         $lead   = $this->leadWithConversation();
