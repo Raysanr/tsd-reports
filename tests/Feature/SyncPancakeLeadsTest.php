@@ -96,12 +96,13 @@ class SyncPancakeLeadsTest extends TestCase
             $base(9102, ['note' => 'jhun - high rts']),
             $base(9103, ['customer' => ['tags' => [['name' => 'HIGH RTS'], ['name' => 'FLAGGED']]]]),
             $base(9104, ['customer' => ['tags' => ['HIGH RTS']]]),
+            $base(9106, ['customer' => ['conversation_tags' => ['ALDEN', 'HIGH RTS']]]),
             $base(9105, ['note' => 'Please call after 3pm']),
         ]);
 
         Artisan::call('pancake:sync-leads');
 
-        foreach (['9101', '9102', '9103', '9104'] as $id) {
+        foreach (['9101', '9102', '9103', '9104', '9106'] as $id) {
             $lead = Lead::where('pancake_order_id', $id)->first();
             $this->assertTrue($lead->high_rts, $id);
             $this->assertSame('unassigned', $lead->status, $id);
