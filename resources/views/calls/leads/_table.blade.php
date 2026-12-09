@@ -49,10 +49,10 @@
                 <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Customer</th>
                 <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Phone</th>
                 <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Tag</th>
-                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Product</th>
                 @if(auth()->user()->isAtLeastAdmin())
                 <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">TSA</th>
                 @endif
+                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Product</th>
                 <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Status</th>
                 @if($view === 'callbacks')
                 <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Callback due</th>
@@ -231,7 +231,7 @@
                          so the old in-row picker + Save column are gone. --}}
                     @php $realTags = $orderTags[$lead->pancake_order_id] ?? []; @endphp
                     @if(count($realTags))
-                    <div class="flex flex-wrap gap-1 max-w-[18rem]">
+                    <div class="flex flex-wrap gap-1">
                         @foreach($realTags as $tagName)
                         <span title="{{ $tagName }}" class="inline-flex items-center gap-1.5 max-w-[11rem] px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-sans font-medium text-slate-700 dark:text-slate-200">
                             <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color: {{ $tagColors[strtolower($tagName)] ?? '#334155' }}"></span>
@@ -241,23 +241,6 @@
                     </div>
                     @else
                     <span class="text-slate-300 dark:text-slate-600">—</span>
-                    @endif
-                </td>
-                <td data-label="Product" class="px-4 py-3 text-slate-600 dark:text-slate-300">
-                    {{-- Variation badge, POS-style (explicit request,
-                         2026-09-03: "5 Pterygium Drops" like the POS shows) —
-                         orderBaseProducts is the locally-synced order's own
-                         variation label (LeadController::index()'s own
-                         comment), not a live Pancake fetch (the earlier
-                         attempt at this made the page slow — reverted), so it
-                         can be null when the order hasn't synced yet; falls
-                         back to the local catalog product name alone, same
-                         text this cell always showed before. --}}
-                    @php $baseProduct = $orderBaseProducts[$lead->pancake_order_id] ?? null; @endphp
-                    @if($baseProduct)
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-pink-50 text-pink-600 dark:bg-pink-900/20 dark:text-pink-300">{{ $baseProduct }}</span>
-                    @else
-                    {{ $lead->product?->display_name ?? '—' }}
                     @endif
                 </td>
                 @if(auth()->user()->isAtLeastAdmin())
@@ -281,6 +264,23 @@
                     </form>
                 </td>
                 @endif
+                <td data-label="Product" class="px-4 py-3 text-slate-600 dark:text-slate-300">
+                    {{-- Variation badge, POS-style (explicit request,
+                         2026-09-03: "5 Pterygium Drops" like the POS shows) —
+                         orderBaseProducts is the locally-synced order's own
+                         variation label (LeadController::index()'s own
+                         comment), not a live Pancake fetch (the earlier
+                         attempt at this made the page slow — reverted), so it
+                         can be null when the order hasn't synced yet; falls
+                         back to the local catalog product name alone, same
+                         text this cell always showed before. --}}
+                    @php $baseProduct = $orderBaseProducts[$lead->pancake_order_id] ?? null; @endphp
+                    @if($baseProduct)
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-pink-50 text-pink-600 dark:bg-pink-900/20 dark:text-pink-300">{{ $baseProduct }}</span>
+                    @else
+                    {{ $lead->product?->display_name ?? '—' }}
+                    @endif
+                </td>
                 <td data-label="Status" class="px-4 py-3">
                     {{-- Order status pill (explicit request, 2026-08-22) — mirrors
                          Pancake POS's own Status control (screenshot: colored pill
