@@ -3,7 +3,13 @@
      and this person hasn't dismissed it. X / "Got it" dismisses it in this
      browser and moves to the next one; "Read more" opens the full text.
      Important ones have no X: they stay until they end or are removed
-     (2026-12-04); arrows step through when there are several.
+     (2026-12-04). Several rotate on their own every 10 s, paused while
+     hovered or while Read more is open (2026-12-09: no arrows). TSAs who
+     hit today's Daily Target are added after the posted ones as regular
+     (dismissable) items, read from the shared 30 s team-total cache the
+     admin target bubble already fills (TsaDailyTarget::cachedTeamTotal()).
+     z-index 45 (was 55): under every z-50 modal/drawer, so a modal's
+     backdrop covers the bar instead of the bar cutting off the modal's top.
      Self-contained (inline CSS + JS, no Vite bundle) so app.js pages,
      calls.js pages and the Hub all get it. Include right after <body>.
      Admins post and remove announcements from the Hub's megaphone icon. --}}
@@ -18,13 +24,31 @@
             'important' => (bool) $a->important,
             'meta' => ($a->ends_on ? 'Ends ' . $a->ends_on->format('M j') . ' · ' : '') . 'Posted by ' . ($a->author?->name ?? 'Admin') . ' · ' . $a->created_at->diffForHumans(),
         ])->values();
+    try {
+        $anbTeam = \App\Support\TsaDailyTarget::cachedTeamTotal();
+    } catch (\Throwable $e) {
+        report($e);
+        $anbTeam = null;
+    }
+    $anbPeso = fn ($v) => '₱' . number_format((float) $v);
+    $anbHits = collect($anbTeam['rows'] ?? [])->where('hit', true)
+        ->sortBy(fn ($r) => $r['hit_at'] ? \Carbon\Carbon::createFromFormat('g:i A', $r['hit_at'])->format('Hi') : '9999')
+        ->map(fn ($r) => [
+            'id' => 'hit-' . today()->toDateString() . '-' . $r['id'],
+            'title' => ($r['first'] ? '👑 ' : '🎯 ') . $r['name'] . ' hit today\'s target!',
+            'body' => $r['name'] . ' reached ' . $anbPeso($r['achieved']) . ' of a ' . $anbPeso($r['target']) . ' Daily Target' . ($r['hit_at'] ? ' at ' . $r['hit_at'] : '') . '.' . ($r['first'] ? "\nFirst on " . $r['team'] . ' to hit it today.' : ''),
+            'preview' => $anbPeso($r['achieved']) . ' of ' . $anbPeso($r['target']) . ($r['hit_at'] ? ' · ' . $r['hit_at'] : ''),
+            'important' => false,
+            'meta' => 'Daily Target · Today',
+        ]);
+    $anbItems = $anbItems->concat($anbHits)->values();
 @endphp
 @if($anbItems->isNotEmpty())
 <style>
     :root { --anb-h: 48px; --anb-accent: var(--color-primary, var(--primary, #CA8A04)); }
     html.anb-on body { padding-top: var(--anb-h); }
     @media (max-width: 767px) { html.anb-on #sidebar { top: var(--anb-h); } }
-    .anb { position: fixed; top: 0; left: 0; right: 0; z-index: 55; height: var(--anb-h); box-sizing: border-box;
+    .anb { position: fixed; top: 0; left: 0; right: 0; z-index: 45; height: var(--anb-h); box-sizing: border-box;
         display: flex; align-items: center; gap: 12px; padding: 0 8px 0 16px; background: #0f172a; color: #e2e8f0;
         font-size: 14px; line-height: 1.2; animation: anb-in .32s cubic-bezier(.22,1,.36,1) both; }
     html.dark .anb { background: #111827; box-shadow: 0 1px 0 rgba(255,255,255,.08); }
@@ -32,14 +56,10 @@
     .anb-icon { width: 28px; height: 28px; flex: none; border-radius: 999px; background: var(--anb-accent); color: #ffffff;
         display: inline-flex; align-items: center; justify-content: center; }
     .anb-badge { flex: none; padding: 2px 7px; border-radius: 6px; background: #f43f5e; color: #ffffff; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-    .anb-badge[hidden], .anb-count[hidden], .anb-nav[hidden], .anb-x[hidden] { display: none; }
-    .anb-nav { flex: none; display: inline-flex; align-items: center; gap: 2px; }
-    .anb-step { width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: #94a3b8; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-    .anb-step:hover { background: rgba(255,255,255,.08); color: #ffffff; }
+    .anb-badge[hidden], .anb-x[hidden] { display: none; }
     .anb-text { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #cbd5e1; }
     .anb-text b { margin-right: 6px; color: #ffffff; font-weight: 700; }
     .anb-text.anb-swap { animation: anb-swap .26s ease-out both; }
-    .anb-count { flex: none; font-size: 12px; color: #94a3b8; white-space: nowrap; }
     .anb-more { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--anb-accent); color: #ffffff;
         font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
     .anb-more:hover { filter: brightness(1.1); }
@@ -80,11 +100,6 @@
     <span class="anb-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg></span>
     <span class="anb-badge" data-anb-important hidden>Important</span>
     <p class="anb-text" data-anb-text><b data-anb-title></b><span data-anb-preview></span></p>
-    <span class="anb-nav" data-anb-nav hidden>
-        <button type="button" class="anb-step" data-anb-step="-1" aria-label="Previous announcement"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-        <span class="anb-count" data-anb-count></span>
-        <button type="button" class="anb-step" data-anb-step="1" aria-label="Next announcement"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-    </span>
     <button type="button" class="anb-more" data-anb-more>Read more</button>
     <button type="button" class="anb-x" data-anb-ok aria-label="Got it, hide this announcement" title="Got it"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
@@ -122,8 +137,6 @@
         q('[data-anb-preview]').textContent = current.preview;
         q('[data-anb-important]').hidden = !current.important;
         q('[data-anb-ok]').hidden = current.important;
-        q('[data-anb-nav]').hidden = left.length < 2;
-        q('[data-anb-count]').textContent = (idx + 1) + ' of ' + left.length;
         dlg.querySelector('[data-anb-rok]').textContent = current.important ? 'Close' : 'Got it';
         if (swap && smooth) { const t = q('[data-anb-text]'); t.classList.remove('anb-swap'); void t.offsetWidth; t.classList.add('anb-swap'); }
         return true;
@@ -152,7 +165,19 @@
         setTimeout(done, 180);
     };
     q('[data-anb-ok]').addEventListener('click', ack);
-    bar.querySelectorAll('[data-anb-step]').forEach((b) => b.addEventListener('click', () => { idx += Number(b.dataset.anbStep); render(true); }));
+    // Auto-rotate every 10 s (2026-12-09), held while the pointer or focus
+    // is on the bar or Read more is open, so nothing changes under a click.
+    let hold = false;
+    bar.addEventListener('mouseenter', () => { hold = true; });
+    bar.addEventListener('mouseleave', () => { hold = false; });
+    bar.addEventListener('focusin', () => { hold = true; });
+    bar.addEventListener('focusout', () => { hold = false; });
+    setInterval(() => {
+        if (hold || dlg.open || bar.hidden || document.hidden) return;
+        const before = current;
+        idx += 1;
+        if (render(false) && current !== before) render(true);
+    }, 10000);
     q('[data-anb-more]').addEventListener('click', () => {
         if (!current) return;
         dlg.querySelector('[data-anb-meta]').textContent = current.meta;
