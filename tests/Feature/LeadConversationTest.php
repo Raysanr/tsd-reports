@@ -160,13 +160,13 @@ class LeadConversationTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_conversation_tags_resolve_tag_ids_through_the_page_tag_catalog(): void
+    public function test_customer_tag_ids_resolve_through_the_page_tag_catalog_without_duplicates(): void
     {
         $lead = $this->leadWithConversation();
         $user = User::factory()->create(['role' => 'tsa', 'tsa_id' => $lead->tsa_id]);
         PancakePageToken::create(['page_id' => '123', 'page_access_token' => 'cached-token']);
         Http::fake([
-            'pages.fm/api/public_api/v1/pages/123/conversations/conv-1/messages*' => Http::response(['success' => true, 'messages' => [], 'tags' => [7, 9, 404]], 200),
+            'pages.fm/api/public_api/v1/pages/123/conversations/conv-1/messages*' => Http::response(['success' => true, 'messages' => [], 'customers' => [['id' => 'c1', 'tags' => [7, 9, 404]], ['id' => 'c2', 'tags' => [7]]]], 200),
             'pages.fm/api/public_api/v1/pages/123/tags*' => Http::response(['success' => true, 'tags' => [
                 ['id' => 7, 'text' => 'FLAGGED', 'color' => '#6d28d9'],
                 ['id' => 9, 'text' => 'CALLED/CVC', 'color' => '#4c1d95'],

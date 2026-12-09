@@ -146,12 +146,14 @@ class PancakeConversationApi
      * page has no token, nothing is tagged, or Pancake's reply carries no
      * tag field this recognises. Cached 60 s per conversation.
      *
-     * Response field not yet confirmed live (the public docs site is a JS
-     * shell, and no conversation was probeable locally), so this reads the
-     * plausible spots — top-level `tags`, `conversation.tags`, `conv_tags`
-     * — accepting either tag ids (resolved through the page's tag catalog)
-     * or {id,text|name,color} objects, and logs the reply's top-level keys
-     * once a day when none is present so the real field can be pinned down.
+     * Confirmed live (2026-12-09 prod probe): the messages reply has no
+     * conversation-level tag field; the tags live on the customer,
+     * `customers[].tags`, as ids into the page catalog GET /pages/{id}/tags
+     * ({tags: [{id, text, color, lighten_color}]}). Every customer on the
+     * conversation is read, duplicates dropped. Tag objects
+     * ({id,text|name,color}) are accepted too, and the old top-level spots
+     * are still tried as a fallback; the reply's keys are logged once a
+     * day when no tag field is found at all.
      */
     public function getConversationTags(string $pageId, string $conversationId): array
     {
@@ -162,7 +164,11 @@ class PancakeConversationApi
             }
 
             $refs = null;
-            foreach ([$body['tags'] ?? null, $body['conversation']['tags'] ?? null, $body['conv_tags'] ?? null] as $candidate) {
+            $customerTags = collect($body['customers'] ?? [])->filter(fn ($c) => is_array($c) && is_array($c['tags'] ?? null));
+            if ($customerTags->isNotEmpty()) {
+                $refs = $customerTags->flatMap(fn ($c) => $c['tags'])->all();
+            }
+            foreach ($refs === null ? [$body['tags'] ?? null, $body['conversation']['tags'] ?? null, $body['conv_tags'] ?? null] : [] as $candidate) {
                 if (is_array($candidate)) {
                     $refs = $candidate;
                     break;
@@ -195,7 +201,7 @@ class PancakeConversationApi
                 }
             }
 
-            return $tags;
+            return array_values(collect($tags)->unique('name')->all());
         });
     }
 
