@@ -45,17 +45,17 @@
                     <input type="checkbox" id="selectAllLeadsCheckbox" class="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-600 text-primary focus:ring-2 focus:ring-primary/40 focus:ring-offset-0 bg-white dark:bg-slate-800 cursor-pointer">
                     @endif
                 </th>
-                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Order ID</th>
-                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Customer</th>
-                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Phone</th>
-                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Tag</th>
+                <th class="px-4 py-3 text-center text-[11px] font-bold text-slate-400 uppercase tracking-wide">Order ID</th>
+                <th class="px-4 py-3 text-center text-[11px] font-bold text-slate-400 uppercase tracking-wide">Customer</th>
+                <th class="px-4 py-3 text-center text-[11px] font-bold text-slate-400 uppercase tracking-wide">Phone</th>
+                <th class="px-4 py-3 w-px text-center text-[11px] font-bold text-slate-400 uppercase tracking-wide">Tag</th>
                 @if(auth()->user()->isAtLeastAdmin())
-                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">TSA</th>
+                <th class="px-4 py-3 text-center text-[11px] font-bold text-slate-400 uppercase tracking-wide">TSA</th>
                 @endif
-                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Product</th>
-                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Status</th>
+                <th class="px-4 py-3 text-center text-[11px] font-bold text-slate-400 uppercase tracking-wide">Product</th>
+                <th class="px-4 py-3 text-center text-[11px] font-bold text-slate-400 uppercase tracking-wide">Status</th>
                 @if($view === 'callbacks')
-                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">Callback due</th>
+                <th class="px-4 py-3 text-center text-[11px] font-bold text-slate-400 uppercase tracking-wide">Callback due</th>
                 @endif
             </tr>
         </thead>
@@ -231,7 +231,7 @@
                          so the old in-row picker + Save column are gone. --}}
                     @php $realTags = $orderTags[$lead->pancake_order_id] ?? []; @endphp
                     @if(count($realTags))
-                    <div class="flex flex-wrap gap-1">
+                    <div class="flex flex-wrap gap-1 sm:w-[22rem]">
                         @foreach($realTags as $tagName)
                         <span title="{{ $tagName }}" class="inline-flex items-center gap-1.5 max-w-[11rem] px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-sans font-medium text-slate-700 dark:text-slate-200">
                             <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color: {{ $tagColors[strtolower($tagName)] ?? '#334155' }}"></span>
