@@ -436,6 +436,17 @@
                 <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-3">Customer</p>
                 <p class="font-semibold text-slate-800 dark:text-slate-100">{{ $lead->customer_name ?: '—' }}</p>
                 <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{{ $lead->phone_number ?: '—' }}</p>
+                {{-- Pancake tags (2026-12-09): the conversation's Messenger
+                     tags, as in Pancake POS's Customer card. Filled after
+                     the modal opens (initConversationTags() in calls.js) so
+                     the Pancake call never slows the modal; stays hidden
+                     when there are none. --}}
+                @if($lead->pancake_page_id && $lead->pancake_conversation_id)
+                <div id="convTagsRow" data-lead-id="{{ $lead->id }}" class="hidden mt-3 flex-wrap items-center gap-1.5">
+                    <span class="text-xs text-slate-500 dark:text-slate-400 mr-0.5">Pancake tags:</span>
+                    <span data-conv-tags class="contents"></span>
+                </div>
+                @endif
             </div>
 
 @if($liveOrder && $liveOrder['shipping_address'] && $canManage)

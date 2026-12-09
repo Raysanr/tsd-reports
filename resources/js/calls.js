@@ -1413,7 +1413,36 @@ function loadLeadDetailInto(leadId, body) {
             initDeliveryPanel();
             initLineItemsPanel();
             initHistoryPanel();
+            initConversationTags();
         });
+}
+
+// Pancake tags row in the lead modal's Customer card (2026-12-09): the
+// conversation's Messenger tags, fetched after the modal renders (read-only
+// LeadController::conversationTags()). Solid badges in each tag's own color,
+// like Pancake POS; the row stays hidden when there are none.
+function initConversationTags() {
+    const row = document.getElementById('convTagsRow');
+    if (!row) return;
+    const leadId = row.dataset.leadId;
+    fetch(`/calls/leads/${leadId}/conversation-tags`, { headers: { Accept: 'application/json' } })
+        .then((res) => (res.ok ? res.json() : Promise.reject()))
+        .then((data) => {
+            const tags = data.tags || [];
+            if (!tags.length || row.dataset.leadId !== leadId || !row.isConnected) return;
+            const box = row.querySelector('[data-conv-tags]');
+            box.innerHTML = '';
+            tags.forEach((t) => {
+                const b = document.createElement('span');
+                b.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase text-white';
+                b.style.backgroundColor = /^#[0-9a-f]{3,8}$/i.test(t.color || '') ? t.color : '#475569';
+                b.textContent = t.name;
+                box.appendChild(b);
+            });
+            row.classList.remove('hidden');
+            row.classList.add('flex');
+        })
+        .catch(() => {});
 }
 
 window.openLeadModal = function (leadId) {
@@ -3218,6 +3247,7 @@ initInlineAssigneePanel();
 initDeliveryPanel();
 initLineItemsPanel();
 initHistoryPanel();
+initConversationTags();
 // Guarded by its own element's presence (see its own comment) — a silent
 // no-op on every page except leads/index.blade.php, so this is safe to
 // call unconditionally here alongside the other page-load inits.

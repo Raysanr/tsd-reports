@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\PancakePageToken;
 use App\Models\Setting;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -135,6 +136,110 @@ class PancakeConversationApi
         }
 
         return ['success' => $result['success'], 'messages' => $result['messages'], 'error' => $result['error']];
+    }
+
+    /**
+     * The conversation's Messenger tags, the "Pancake tags:" row in Pancake
+     * POS's own Customer card (explicit request, 2026-12-09) — a different
+     * catalog from the POS ORDER tags (see the class comment), read-only
+     * here. Returns [['name' => ..., 'color' => ?string], ...]; [] when the
+     * page has no token, nothing is tagged, or Pancake's reply carries no
+     * tag field this recognises. Cached 60 s per conversation.
+     *
+     * Response field not yet confirmed live (the public docs site is a JS
+     * shell, and no conversation was probeable locally), so this reads the
+     * plausible spots — top-level `tags`, `conversation.tags`, `conv_tags`
+     * — accepting either tag ids (resolved through the page's tag catalog)
+     * or {id,text|name,color} objects, and logs the reply's top-level keys
+     * once a day when none is present so the real field can be pinned down.
+     */
+    public function getConversationTags(string $pageId, string $conversationId): array
+    {
+        return Cache::remember("pancake_conv_tags.{$pageId}.{$conversationId}", 60, function () use ($pageId, $conversationId) {
+            $body = $this->pageGet($pageId, "/conversations/{$conversationId}/messages");
+            if ($body === null) {
+                return [];
+            }
+
+            $refs = null;
+            foreach ([$body['tags'] ?? null, $body['conversation']['tags'] ?? null, $body['conv_tags'] ?? null] as $candidate) {
+                if (is_array($candidate)) {
+                    $refs = $candidate;
+                    break;
+                }
+            }
+            if ($refs === null) {
+                if (Cache::add('pancake_conv_tags.logged.' . today()->toDateString(), 1, now()->endOfDay())) {
+                    Log::info('PancakeConversationApi: no conversation tag field found', ['page_id' => $pageId, 'keys' => array_keys($body)]);
+                }
+                return [];
+            }
+
+            $catalog = null;
+            $tags = [];
+            foreach ($refs as $ref) {
+                if (is_array($ref)) {
+                    $ref = $ref['tag'] ?? $ref;
+                    $name = $ref['text'] ?? $ref['name'] ?? null;
+                    $color = $ref['color'] ?? null;
+                    if ($name === null && isset($ref['id'])) {
+                        $catalog ??= $this->pageTagCatalog($pageId);
+                        [$name, $color] = $catalog[(string) $ref['id']] ?? [null, null];
+                    }
+                } else {
+                    $catalog ??= $this->pageTagCatalog($pageId);
+                    [$name, $color] = $catalog[(string) $ref] ?? [null, null];
+                }
+                if ($name !== null && $name !== '') {
+                    $tags[] = ['name' => (string) $name, 'color' => is_string($color) && $color !== '' ? $color : null];
+                }
+            }
+
+            return $tags;
+        });
+    }
+
+    /** The page's Messenger tag catalog, id => [name, color]. Cached 10 min. */
+    private function pageTagCatalog(string $pageId): array
+    {
+        return Cache::remember("pancake_page_tag_catalog.{$pageId}", 600, function () use ($pageId) {
+            $body = $this->pageGet($pageId, '/tags') ?? [];
+            $list = $body['tags'] ?? $body['data'] ?? (array_is_list($body) ? $body : []);
+            $out = [];
+            foreach ((array) $list as $t) {
+                if (is_array($t) && isset($t['id'])) {
+                    $out[(string) $t['id']] = [$t['text'] ?? $t['name'] ?? null, $t['color'] ?? $t['lighten_color'] ?? null];
+                }
+            }
+
+            return $out;
+        });
+    }
+
+    /** GET on the page API with the same one-shot stale-token retry as
+     *  getMessages(). Decoded body, or null on any failure (logged). */
+    private function pageGet(string $pageId, string $path): ?array
+    {
+        $token = $this->getPageAccessToken($pageId);
+        for ($attempt = 0; $token && $attempt < 2; $attempt++) {
+            try {
+                $response = Http::timeout(10)->get(self::PAGE_API_BASE . "/pages/{$pageId}{$path}", ['page_access_token' => $token]);
+                $body = $response->json();
+                if ($response->successful() && is_array($body) && ($body['success'] ?? true) !== false) {
+                    return $body;
+                }
+                if (is_array($body) && ($body['error_code'] ?? null) === 105 && $attempt === 0) {
+                    $token = $this->refreshPageAccessToken($pageId);
+                    continue;
+                }
+                Log::warning('PancakeConversationApi: page GET failed', ['page_id' => $pageId, 'path' => $path, 'status' => $response->status()]);
+            } catch (\Throwable $e) {
+                Log::warning('PancakeConversationApi: page GET threw', ['page_id' => $pageId, 'path' => $path, 'message' => $e->getMessage()]);
+            }
+            break;
+        }
+
+        return null;
     }
 
     /**

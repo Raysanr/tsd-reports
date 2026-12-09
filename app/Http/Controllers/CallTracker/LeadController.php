@@ -2059,6 +2059,20 @@ class LeadController extends Controller
         return response()->json($api->getMessages($lead->pancake_page_id, $lead->pancake_conversation_id));
     }
 
+    /** The conversation's Messenger tags for the lead modal's Customer card
+     *  ("Pancake tags:", as in Pancake POS — 2026-12-09). Read-only. */
+    public function conversationTags(Lead $lead, PancakeConversationApi $api)
+    {
+        if (!$this->canAccess($lead, Auth::user())) {
+            abort(403);
+        }
+        if (!$lead->pancake_page_id || !$lead->pancake_conversation_id) {
+            return response()->json(['tags' => []]);
+        }
+
+        return response()->json(['tags' => $api->getConversationTags($lead->pancake_page_id, $lead->pancake_conversation_id)]);
+    }
+
     /**
      * Sends a text reply to the customer from the conversation modal
      * (explicit request, 2026-10-16). REAL Pancake write — goes out to the
