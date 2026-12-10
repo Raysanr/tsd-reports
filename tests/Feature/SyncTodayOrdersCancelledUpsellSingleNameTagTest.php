@@ -95,6 +95,71 @@ class SyncTodayOrdersCancelledUpsellSingleNameTagTest extends TestCase
         $this->assertTrue($order->is_cancelled_upsell);
     }
 
+    /** Order #1377944 (Oct 2026): tagged "TSD UPSELL ROSE BODY OIL" — no
+     *  dash, no brackets — with only the base Scar Erase left. That phrasing
+     *  wasn't read at all, so a full re-sync turned it back into a live ₱800
+     *  upsell. A no-separator tag names the add-on, like the dash form. */
+    public function test_single_item_order_with_no_separator_addon_tag_is_not_counted_as_a_live_upsell(): void
+    {
+        Setting::set('pancake_api_key', 'test-key');
+        Setting::set('shop_id', '30037101');
+
+        $this->fakeOnePage([
+            'id'          => 1377944,
+            'status'      => 5,
+            'total_price' => 800,
+            'cod'         => 800,
+            'inserted_at' => '2026-10-07T11:13:00',
+            'updated_at'  => '2026-10-07T11:13:00',
+            'tags'        => [
+                ['id' => 1, 'name' => 'MARISOL'],
+                ['id' => 2, 'name' => 'TSD UPSELL ROSE BODY OIL'],
+                ['id' => 3, 'name' => 'SCAR ERASE'],
+            ],
+            'items' => [
+                ['variation_info' => ['name' => 'Scar Erase', 'retail_price' => 800], 'quantity' => 1],
+            ],
+        ]);
+
+        Artisan::call('pancake:sync-today', ['--date' => '2026-10-07']);
+
+        $order = Order::where('pancake_order_id', '1377944')->first();
+
+        $this->assertNotNull($order);
+        $this->assertTrue($order->is_cancelled_upsell);
+        $this->assertFalse(Order::isBroadRealUpsell($order));
+    }
+
+    /** Same no-separator tag, but the one item IS the add-on: still a live upsell. */
+    public function test_single_item_order_with_no_separator_tag_matching_the_item_still_counts(): void
+    {
+        Setting::set('pancake_api_key', 'test-key');
+        Setting::set('shop_id', '30037101');
+
+        $this->fakeOnePage([
+            'id'          => 1377945,
+            'status'      => 2,
+            'total_price' => 800,
+            'inserted_at' => '2026-10-07T11:13:00',
+            'updated_at'  => '2026-10-07T11:13:00',
+            'tags'        => [
+                ['id' => 1, 'name' => 'MARISOL'],
+                ['id' => 2, 'name' => 'TSD UPSELL ROSE BODY OIL'],
+            ],
+            'items' => [
+                ['variation_info' => ['name' => 'Rose Body Oil', 'retail_price' => 800], 'quantity' => 1],
+            ],
+        ]);
+
+        Artisan::call('pancake:sync-today', ['--date' => '2026-10-07']);
+
+        $order = Order::where('pancake_order_id', '1377945')->first();
+
+        $this->assertNotNull($order);
+        $this->assertFalse($order->is_cancelled_upsell);
+        $this->assertTrue(Order::isBroadRealUpsell($order));
+    }
+
     /** A genuinely live single-item upsell order — the one item IS the add-on
      *  itself (no base item at all in the cart) — must still count normally.
      *  Guards against the new "does the sole item match the addon name" check

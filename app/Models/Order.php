@@ -671,7 +671,10 @@ class Order extends Model
         if ($name === '') return false;
 
         foreach ($tagNames as $tag) {
-            if (preg_match('/(?:UPSELL\s+TSD|TSD\s+UPSELL)\s*-\s*(.+)/i', $tag, $m)) {
+            // Dash form, or no separator at all ("TSD UPSELL ROSE BODY OIL",
+            // order #1377944, 2026-12-10) — both name the add-on the same way.
+            // A "(" right after the phrase is left to the bracket form below.
+            if (preg_match('/(?:UPSELL\s+TSD|TSD\s+UPSELL)(?:\s*-\s*|\s+(?=[A-Z0-9]))(.+)/i', $tag, $m)) {
                 $parts = array_map('trim', explode('+', $m[1]));
 
                 if (count($parts) >= 2) {
