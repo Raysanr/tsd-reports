@@ -66,6 +66,9 @@
         return compact('labels', 'data', 'colors');
     };
 
+    // "All Products" only when nothing is filtered out of the totals.
+    $shownLabel = $productTables->count() === $statusProducts->count() ? 'All Products' : ucfirst($productStatus) . ' Products';
+
     $chartsData = [];
     if ($grandTotal['total'] > 0) {
         // Same $grandTotal data as the Grand Total section's own pie further down
@@ -81,6 +84,9 @@
     }
 @endphp
 
+@include('partials.product-status-filter')
+@include('partials.product-status-modal')
+
 {{-- PRODUCT SUMMARY — one row per product, whole range, no hourly split. Same
      table shape/columns as the ALL view's own per-product table (explicit
      request, 2026-08-12: "a table like in the ALL filter... before this Grand
@@ -93,58 +99,58 @@
 @if($productTables->isNotEmpty())
 <div class="flex items-center justify-end gap-3 mb-2">
     <input type="text" data-table-filter="productSummaryTable" placeholder="Filter…" aria-label="Filter products"
-           class="w-40 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-mono text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-yellow-500">
+           class="w-40 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-1.5 text-xs font-mono text-stone-800 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500">
     @include('partials.table-actions', ['target' => 'productSummaryTable', 'name' => 'product-summary-' . $selectedTeam, 'chart' => 'productSummaryChart', 'title' => 'Product Summary', 'subtitle' => $snapshotDateLabel])
 </div>
 
 <div class="flex flex-col lg:flex-row gap-4 mb-6">
-<div class="overflow-auto bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex-1 min-w-0" style="max-height:calc(100vh - 180px)" id="productSummaryTable" data-sortable-table data-scroll-shadow
-     data-dd-team="{{ $selectedTeam }}" data-dd-endpoint="{{ route('leads-report.drilldown') }}" data-dd-date-from="{{ $dateFrom }}" data-dd-date-to="{{ $dateTo }}">
+<div class="overflow-auto bg-white dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 shadow-sm flex-1 min-w-0" style="max-height:calc(100vh - 180px)" id="productSummaryTable" data-sortable-table data-scroll-shadow
+     data-dd-team="{{ $selectedTeam }}" data-dd-endpoint="{{ route('leads-report.drilldown') }}" data-dd-product-status="{{ $productStatus }}" data-dd-date-from="{{ $dateFrom }}" data-dd-date-to="{{ $dateTo }}">
     <table class="w-full border-collapse text-xs font-mono" style="min-width:1400px">
         <thead class="sticky top-0 z-20 shadow-sm">
             <tr>
                 <th rowspan="2" data-sort-key="product"
-                    class="sticky-col bg-yellow-50 dark:bg-yellow-950 border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-left text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide whitespace-nowrap"
+                    class="sticky-col bg-amber-50 dark:bg-amber-950 border border-stone-300 dark:border-stone-600 px-3 py-2.5 text-left text-[11px] font-bold text-stone-700 dark:text-stone-200 uppercase tracking-wide whitespace-nowrap"
                     style="min-width:180px">
                     Product
                 </th>
                 <th rowspan="2" data-sort-key="total"
-                    class="bg-yellow-50 dark:bg-yellow-950 border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide whitespace-nowrap">
+                    class="bg-amber-50 dark:bg-amber-950 border border-stone-300 dark:border-stone-600 px-3 py-2.5 text-center text-[11px] font-bold text-stone-700 dark:text-stone-200 uppercase tracking-wide whitespace-nowrap">
                     Total<br>Leads
                 </th>
                 <th rowspan="2" data-sort-key="catered"
-                    class="bg-yellow-50 dark:bg-yellow-950 border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide whitespace-nowrap">
+                    class="bg-amber-50 dark:bg-amber-950 border border-stone-300 dark:border-stone-600 px-3 py-2.5 text-center text-[11px] font-bold text-stone-700 dark:text-stone-200 uppercase tracking-wide whitespace-nowrap">
                     Catered<br>Leads
                 </th>
                 <th colspan="7"
-                    class="bg-green-200 dark:bg-green-900 border border-slate-300 dark:border-slate-600 px-3 py-2 text-center text-[11px] font-bold text-green-900 dark:text-green-200 uppercase tracking-wide">
+                    class="bg-green-200 dark:bg-green-900 border border-stone-300 dark:border-stone-600 px-3 py-2 text-center text-[11px] font-bold text-green-900 dark:text-green-200 uppercase tracking-wide">
                     Answered Called Leads
                 </th>
                 <th colspan="6"
-                    class="bg-red-200 dark:bg-red-900 border border-slate-300 dark:border-slate-600 px-3 py-2 text-center text-[11px] font-bold text-red-900 dark:text-red-200 uppercase tracking-wide">
+                    class="bg-red-200 dark:bg-red-900 border border-stone-300 dark:border-stone-600 px-3 py-2 text-center text-[11px] font-bold text-red-900 dark:text-red-200 uppercase tracking-wide">
                     Unanswered Call Leads
                 </th>
                 <th rowspan="2" data-sort-key="restocking"
-                    class="bg-black border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-center text-[11px] font-bold text-white uppercase tracking-wide whitespace-nowrap"
+                    class="bg-black border border-stone-300 dark:border-stone-600 px-3 py-2.5 text-center text-[11px] font-bold text-white uppercase tracking-wide whitespace-nowrap"
                     style="min-width:80px">
                     Excluded<br>Leads
                 </th>
                 <th colspan="1"
-                    class="bg-rose-300 dark:bg-rose-900 border border-slate-300 dark:border-slate-600 px-3 py-2 text-center text-[11px] font-bold text-rose-900 dark:text-rose-200 uppercase tracking-wide">
+                    class="bg-rose-300 dark:bg-rose-900 border border-stone-300 dark:border-stone-600 px-3 py-2 text-center text-[11px] font-bold text-rose-900 dark:text-rose-200 uppercase tracking-wide">
                     Excess Leads
                 </th>
                 <th rowspan="2" data-sort-key="pickUpRate"
-                    class="bg-blue-100 dark:bg-blue-900 border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-center text-[11px] font-bold text-blue-900 dark:text-blue-200 uppercase tracking-wide leading-tight"
+                    class="bg-blue-100 dark:bg-blue-900 border border-stone-300 dark:border-stone-600 px-3 py-2.5 text-center text-[11px] font-bold text-blue-900 dark:text-blue-200 uppercase tracking-wide leading-tight"
                     style="min-width:90px">
                     Pick-up<br>Rate
                 </th>
                 <th rowspan="2" data-sort-key="conversionRate"
-                    class="bg-orange-100 dark:bg-orange-900 border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-center text-[11px] font-bold text-orange-900 dark:text-orange-200 uppercase tracking-wide leading-tight"
+                    class="bg-orange-100 dark:bg-orange-900 border border-stone-300 dark:border-stone-600 px-3 py-2.5 text-center text-[11px] font-bold text-orange-900 dark:text-orange-200 uppercase tracking-wide leading-tight"
                     style="min-width:90px">
                     Conversion<br>Rate
                 </th>
                 <th rowspan="2" data-sort-key="upsellingRate"
-                    class="bg-yellow-100 dark:bg-yellow-900 border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-center text-[11px] font-bold text-yellow-900 dark:text-yellow-200 uppercase tracking-wide leading-tight"
+                    class="bg-amber-100 dark:bg-amber-900 border border-stone-300 dark:border-stone-600 px-3 py-2.5 text-center text-[11px] font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wide leading-tight"
                     style="min-width:90px">
                     Upselling<br>Rate
                 </th>
@@ -156,12 +162,12 @@
                         ? 'bg-green-50 dark:bg-green-950 text-green-800 dark:text-green-400'
                         : 'bg-red-50 dark:bg-red-950 text-red-800 dark:text-red-400';
                 @endphp
-                <th class="{{ $summaryHeaderColor }} border border-slate-300 dark:border-slate-600 px-2 py-2 text-center text-[10px] font-semibold uppercase tracking-wide leading-tight"
+                <th class="{{ $summaryHeaderColor }} border border-stone-300 dark:border-stone-600 px-2 py-2 text-center text-[10px] font-semibold uppercase tracking-wide leading-tight"
                     style="min-width:{{ $col['min_width'] }}px" data-sort-key="{{ $col['key'] }}">
                     {!! $col['label'] !!}
                 </th>
                 @endforeach
-                <th class="bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-400 border border-slate-300 dark:border-slate-600 px-2 py-2 text-center text-[10px] font-semibold uppercase tracking-wide leading-tight"
+                <th class="bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-400 border border-stone-300 dark:border-stone-600 px-2 py-2 text-center text-[10px] font-semibold uppercase tracking-wide leading-tight"
                     style="min-width:80px" data-sort-key="excess">
                     Excess<br>Leads
                 </th>
@@ -170,75 +176,75 @@
         <tbody>
             @foreach($productTables as $table)
             @php($row = $table['total'])
-            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                <td class="sticky-col sticky-col-body border border-slate-200 dark:border-slate-700 px-3 py-2.5 font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap" data-sort-key="product" data-sort-value="{{ $row['display_name'] }}">
+            <tr class="hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors">
+                <td class="sticky-col sticky-col-body border border-stone-200 dark:border-stone-700 px-3 py-2.5 font-semibold text-stone-700 dark:text-stone-200 whitespace-nowrap" data-sort-key="product" data-sort-value="{{ $row['display_name'] }}">
                     {{-- data-sort-value above stays the REAL name regardless of the
                          anonymizer toggle — sorting/drilldown must never depend on
                          which name is currently just a visual label. --}}
                     <span data-product-name data-product-real="{{ $row['display_name'] }}" data-product-index="{{ $loop->index + 1 }}">{{ $row['display_name'] }}</span>
                 </td>
-                <td class="border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center font-bold text-slate-800 dark:text-slate-100 {{ $row['total'] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}" data-sort-key="total" data-sort-value="{{ $row['total'] }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center font-bold text-stone-800 dark:text-stone-100 {{ $row['total'] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}" data-sort-key="total" data-sort-value="{{ $row['total'] }}"
                     @if($row['total']) data-drilldown data-dd-cell-product="{{ $row['product_id'] }}" title="Click to see the orders behind this total" @endif>
                     {{ $row['total'] ?: '' }}
                 </td>
-                <td class="border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center font-bold text-slate-800 dark:text-slate-100 {{ $row['catered'] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}" data-sort-key="catered" data-sort-value="{{ $row['catered'] }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center font-bold text-stone-800 dark:text-stone-100 {{ $row['catered'] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}" data-sort-key="catered" data-sort-value="{{ $row['catered'] }}"
                     @if($row['catered']) data-drilldown data-dd-cell-product="{{ $row['product_id'] }}" data-dd-column="catered" title="Click to see the orders behind this total" @endif>
                     {{ $row['catered'] ?: '' }}
                 </td>
                 @foreach($answeredCols->merge($unansweredCols) as $col)
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center {{ !empty($col['highlight']) ? 'text-green-700 dark:text-green-400 font-semibold' : 'text-slate-700 dark:text-slate-200' }} {{ $row[$col['key']] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}" data-sort-key="{{ $col['key'] }}" data-sort-value="{{ $row[$col['key']] }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center {{ !empty($col['highlight']) ? 'text-green-700 dark:text-green-400 font-semibold' : 'text-stone-700 dark:text-stone-200' }} {{ $row[$col['key']] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}" data-sort-key="{{ $col['key'] }}" data-sort-value="{{ $row[$col['key']] }}"
                     @if($row[$col['key']]) data-drilldown data-dd-cell-product="{{ $row['product_id'] }}" data-dd-column="{{ $col['key'] }}" title="Click to see the orders behind this total" @endif>
                     {{ $row[$col['key']] ?: '' }}
                 </td>
                 @endforeach
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold text-slate-700 dark:text-slate-200 {{ $row['restocking'] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}" data-sort-key="restocking" data-sort-value="{{ $row['restocking'] }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold text-stone-700 dark:text-stone-200 {{ $row['restocking'] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}" data-sort-key="restocking" data-sort-value="{{ $row['restocking'] }}"
                     @if($row['restocking']) data-drilldown data-dd-cell-product="{{ $row['product_id'] }}" data-dd-column="restocking" title="Click to see the orders behind this total" @endif>
                     {{ $row['restocking'] ?: '' }}
                 </td>
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold text-rose-700 dark:text-rose-400 {{ $row['excess'] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}" data-sort-key="excess" data-sort-value="{{ $row['excess'] }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold text-rose-700 dark:text-rose-400 {{ $row['excess'] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}" data-sort-key="excess" data-sort-value="{{ $row['excess'] }}"
                     @if($row['excess']) data-drilldown data-dd-cell-product="{{ $row['product_id'] }}" data-dd-column="excess" title="Click to see the orders behind this total" @endif>
                     {{ $row['excess'] ?: '' }}
                 </td>
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $row['pick_up_rate'] !== null ? 'text-blue-700 dark:text-blue-400' : 'text-slate-300 dark:text-slate-600' }}" data-sort-key="pickUpRate" data-sort-value="{{ $row['pick_up_rate'] ?? '' }}">
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $row['pick_up_rate'] !== null ? 'text-blue-700 dark:text-blue-400' : 'text-stone-300 dark:text-stone-600' }}" data-sort-key="pickUpRate" data-sort-value="{{ $row['pick_up_rate'] ?? '' }}">
                     {{ $row['pick_up_rate'] !== null ? $row['pick_up_rate'].'%' : '—' }}
                 </td>
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $row['conversion_rate'] !== null ? 'text-orange-700 dark:text-orange-400' : 'text-slate-300 dark:text-slate-600' }}" data-sort-key="conversionRate" data-sort-value="{{ $row['conversion_rate'] ?? '' }}">
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $row['conversion_rate'] !== null ? 'text-orange-700 dark:text-orange-400' : 'text-stone-300 dark:text-stone-600' }}" data-sort-key="conversionRate" data-sort-value="{{ $row['conversion_rate'] ?? '' }}">
                     {{ $row['conversion_rate'] !== null ? $row['conversion_rate'].'%' : '—' }}
                 </td>
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $row['upselling_rate'] !== null ? 'text-yellow-700 dark:text-yellow-400' : 'text-slate-300 dark:text-slate-600' }}" data-sort-key="upsellingRate" data-sort-value="{{ $row['upselling_rate'] ?? '' }}">
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $row['upselling_rate'] !== null ? 'text-amber-700 dark:text-amber-400' : 'text-stone-300 dark:text-stone-600' }}" data-sort-key="upsellingRate" data-sort-value="{{ $row['upselling_rate'] ?? '' }}">
                     {{ $row['upselling_rate'] !== null ? $row['upselling_rate'].'%' : '—' }}
                 </td>
             </tr>
             @endforeach
         </tbody>
         <tfoot>
-            <tr class="bg-slate-900 text-white font-bold">
-                <td class="sticky-col sticky-col-footer border border-slate-700 px-3 py-3 uppercase tracking-wider text-[11px]">Grand Total</td>
-                <td class="border border-slate-700 px-3 py-3 text-center {{ $grandTotal['total'] ? 'cursor-pointer hover:bg-yellow-950/40' : '' }}"
+            <tr class="bg-stone-900 text-white font-bold">
+                <td class="sticky-col sticky-col-footer border border-stone-700 px-3 py-3 uppercase tracking-wider text-[11px]">Grand Total</td>
+                <td class="border border-stone-700 px-3 py-3 text-center {{ $grandTotal['total'] ? 'cursor-pointer hover:bg-amber-950/40' : '' }}"
                     @if($grandTotal['total']) data-drilldown title="Click to see the orders behind this total" @endif>{{ $grandTotal['total'] ?: '' }}</td>
-                <td class="border border-slate-700 px-3 py-3 text-center {{ $grandTotal['catered'] ? 'cursor-pointer hover:bg-yellow-950/40' : '' }}"
+                <td class="border border-stone-700 px-3 py-3 text-center {{ $grandTotal['catered'] ? 'cursor-pointer hover:bg-amber-950/40' : '' }}"
                     @if($grandTotal['catered']) data-drilldown data-dd-column="catered" title="Click to see the orders behind this total" @endif>{{ $grandTotal['catered'] ?: '' }}</td>
                 @foreach($answeredCols->merge($unansweredCols) as $col)
-                <td class="border border-slate-700 px-2 py-3 text-center {{ !empty($col['highlight']) ? 'text-green-300' : '' }} {{ $grandTotal[$col['key']] ? 'cursor-pointer hover:bg-yellow-950/40' : '' }}"
+                <td class="border border-stone-700 px-2 py-3 text-center {{ !empty($col['highlight']) ? 'text-green-300' : '' }} {{ $grandTotal[$col['key']] ? 'cursor-pointer hover:bg-amber-950/40' : '' }}"
                     @if($grandTotal[$col['key']]) data-drilldown data-dd-column="{{ $col['key'] }}" title="Click to see the orders behind this total" @endif>
                     {{ $grandTotal[$col['key']] ?: '' }}
                 </td>
                 @endforeach
-                <td class="border border-slate-700 px-2 py-3 text-center {{ $grandTotal['restocking'] ? 'cursor-pointer hover:bg-yellow-950/40' : '' }}"
+                <td class="border border-stone-700 px-2 py-3 text-center {{ $grandTotal['restocking'] ? 'cursor-pointer hover:bg-amber-950/40' : '' }}"
                     @if($grandTotal['restocking']) data-drilldown data-dd-column="restocking" title="Click to see the orders behind this total" @endif>
                     {{ $grandTotal['restocking'] ?: '' }}
                 </td>
-                <td class="border border-slate-700 px-2 py-3 text-center text-rose-300 {{ $grandTotal['excess'] ? 'cursor-pointer hover:bg-yellow-950/40' : '' }}"
+                <td class="border border-stone-700 px-2 py-3 text-center text-rose-300 {{ $grandTotal['excess'] ? 'cursor-pointer hover:bg-amber-950/40' : '' }}"
                     @if($grandTotal['excess']) data-drilldown data-dd-column="excess" title="Click to see the orders behind this total" @endif>
                     {{ $grandTotal['excess'] ?: '' }}
                 </td>
-                <td class="border border-slate-700 px-3 py-3 text-center text-blue-300">
+                <td class="border border-stone-700 px-3 py-3 text-center text-blue-300">
                     {{ $grandTotal['pick_up_rate'] !== null ? $grandTotal['pick_up_rate'].'%' : '—' }}
                 </td>
-                <td class="border border-slate-700 px-3 py-3 text-center text-orange-300">
+                <td class="border border-stone-700 px-3 py-3 text-center text-orange-300">
                     {{ $grandTotal['conversion_rate'] !== null ? $grandTotal['conversion_rate'].'%' : '—' }}
                 </td>
-                <td class="border border-slate-700 px-3 py-3 text-center text-yellow-300">
+                <td class="border border-stone-700 px-3 py-3 text-center text-amber-300">
                     {{ $grandTotal['upselling_rate'] !== null ? $grandTotal['upselling_rate'].'%' : '—' }}
                 </td>
             </tr>
@@ -260,88 +266,88 @@
      (not a sum of the per-product totals below, which would double-count orders
      matching multiple product keywords and drop ones matching none). --}}
 @if($grandTotal['total'] > 0)
-<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden mb-6">
-    <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-        <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200 font-mono">Grand Total — All Products</h2>
+<div class="bg-white dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 shadow-sm overflow-hidden mb-6">
+    <div class="px-5 py-3.5 border-b border-stone-100 dark:border-stone-700 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-stone-700 dark:text-stone-200 font-mono">Grand Total — {{ $shownLabel }}</h2>
         <div class="flex items-center gap-3">
-            <span class="text-xs font-mono text-slate-400">{{ $grandTotal['total'] }} {{ \Illuminate\Support\Str::plural('lead', $grandTotal['total']) }}</span>
-            @include('partials.table-actions', ['target' => 'grandTotalTable', 'name' => 'grand-total-' . $selectedTeam, 'chart' => 'grandTotalChart', 'title' => 'Grand Total — All Products', 'subtitle' => $snapshotDateLabel])
+            <span class="text-xs font-mono text-stone-400">{{ $grandTotal['total'] }} {{ \Illuminate\Support\Str::plural('lead', $grandTotal['total']) }}</span>
+            @include('partials.table-actions', ['target' => 'grandTotalTable', 'name' => 'grand-total-' . $selectedTeam, 'chart' => 'grandTotalChart', 'title' => 'Grand Total — ' . $shownLabel, 'subtitle' => $snapshotDateLabel])
         </div>
     </div>
     <div class="flex flex-col lg:flex-row gap-4">
     <div class="overflow-x-auto flex-1 min-w-0" id="grandTotalTable" data-scroll-shadow
-         data-dd-team="{{ $selectedTeam }}" data-dd-endpoint="{{ route('leads-report.drilldown') }}" data-dd-date-from="{{ $dateFrom }}" data-dd-date-to="{{ $dateTo }}">
+         data-dd-team="{{ $selectedTeam }}" data-dd-endpoint="{{ route('leads-report.drilldown') }}" data-dd-product-status="{{ $productStatus }}" data-dd-date-from="{{ $dateFrom }}" data-dd-date-to="{{ $dateTo }}">
     <table class="w-full border-collapse text-xs font-mono" style="min-width:1300px">
         <thead>
             <tr>
-                <th rowspan="2" class="sticky-col bg-yellow-50 dark:bg-yellow-950 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-left text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide whitespace-nowrap" style="min-width:110px">Time</th>
-                <th rowspan="2" class="bg-yellow-50 dark:bg-yellow-950/40 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide whitespace-nowrap">New<br>Leads</th>
-                <th rowspan="2" class="bg-yellow-50 dark:bg-yellow-950/40 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide whitespace-nowrap">Called<br>Leads</th>
-                <th colspan="{{ $answeredCols->count() }}" class="bg-green-200 dark:bg-green-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 text-center text-[11px] font-bold text-green-900 dark:text-green-200 uppercase tracking-wide">Answered Called Leads</th>
-                <th colspan="{{ $unansweredCols->count() }}" class="bg-red-200 dark:bg-red-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 text-center text-[11px] font-bold text-red-900 dark:text-red-200 uppercase tracking-wide">Unanswered Call Leads</th>
-                <th rowspan="2" class="bg-black border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-white uppercase tracking-wide whitespace-nowrap" style="min-width:80px">Excluded<br>Leads</th>
-                <th rowspan="2" class="bg-rose-300 dark:bg-rose-900/70 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-rose-900 dark:text-rose-200 uppercase tracking-wide whitespace-nowrap" style="min-width:80px">Excess<br>Leads</th>
-                <th rowspan="2" class="bg-blue-100 dark:bg-blue-900/50 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-blue-900 dark:text-blue-200 uppercase tracking-wide leading-tight" style="min-width:90px">Pick-up<br>Rate</th>
-                <th rowspan="2" class="bg-orange-100 dark:bg-orange-900/50 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-orange-900 dark:text-orange-200 uppercase tracking-wide leading-tight" style="min-width:90px">Conversion<br>Rate</th>
-                <th rowspan="2" class="bg-yellow-100 dark:bg-yellow-900/50 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-yellow-900 dark:text-yellow-200 uppercase tracking-wide leading-tight" style="min-width:90px">Upselling<br>Rate</th>
+                <th rowspan="2" class="sticky-col bg-amber-50 dark:bg-amber-950 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-left text-[11px] font-bold text-stone-700 dark:text-stone-200 uppercase tracking-wide whitespace-nowrap" style="min-width:110px">Time</th>
+                <th rowspan="2" class="bg-amber-50 dark:bg-amber-950/40 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-stone-700 dark:text-stone-200 uppercase tracking-wide whitespace-nowrap">New<br>Leads</th>
+                <th rowspan="2" class="bg-amber-50 dark:bg-amber-950/40 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-stone-700 dark:text-stone-200 uppercase tracking-wide whitespace-nowrap">Called<br>Leads</th>
+                <th colspan="{{ $answeredCols->count() }}" class="bg-green-200 dark:bg-green-900/60 border border-stone-200 dark:border-stone-700 px-3 py-2 text-center text-[11px] font-bold text-green-900 dark:text-green-200 uppercase tracking-wide">Answered Called Leads</th>
+                <th colspan="{{ $unansweredCols->count() }}" class="bg-red-200 dark:bg-red-900/60 border border-stone-200 dark:border-stone-700 px-3 py-2 text-center text-[11px] font-bold text-red-900 dark:text-red-200 uppercase tracking-wide">Unanswered Call Leads</th>
+                <th rowspan="2" class="bg-black border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-white uppercase tracking-wide whitespace-nowrap" style="min-width:80px">Excluded<br>Leads</th>
+                <th rowspan="2" class="bg-rose-300 dark:bg-rose-900/70 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-rose-900 dark:text-rose-200 uppercase tracking-wide whitespace-nowrap" style="min-width:80px">Excess<br>Leads</th>
+                <th rowspan="2" class="bg-blue-100 dark:bg-blue-900/50 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-blue-900 dark:text-blue-200 uppercase tracking-wide leading-tight" style="min-width:90px">Pick-up<br>Rate</th>
+                <th rowspan="2" class="bg-orange-100 dark:bg-orange-900/50 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-orange-900 dark:text-orange-200 uppercase tracking-wide leading-tight" style="min-width:90px">Conversion<br>Rate</th>
+                <th rowspan="2" class="bg-amber-100 dark:bg-amber-900/50 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wide leading-tight" style="min-width:90px">Upselling<br>Rate</th>
             </tr>
             <tr>
                 @foreach($answeredCols as $col)
-                <th class="bg-green-50 dark:bg-green-950/40 border border-slate-200 dark:border-slate-700 px-2 py-2 text-center text-[10px] font-semibold text-green-800 dark:text-green-400 uppercase tracking-wide leading-tight" style="min-width:{{ $col['min_width'] }}px">{!! $col['label'] !!}</th>
+                <th class="bg-green-50 dark:bg-green-950/40 border border-stone-200 dark:border-stone-700 px-2 py-2 text-center text-[10px] font-semibold text-green-800 dark:text-green-400 uppercase tracking-wide leading-tight" style="min-width:{{ $col['min_width'] }}px">{!! $col['label'] !!}</th>
                 @endforeach
                 @foreach($unansweredCols as $col)
-                <th class="bg-red-50 dark:bg-red-950/40 border border-slate-200 dark:border-slate-700 px-2 py-2 text-center text-[10px] font-semibold text-red-800 dark:text-red-400 uppercase tracking-wide leading-tight" style="min-width:{{ $col['min_width'] }}px">{!! $col['label'] !!}</th>
+                <th class="bg-red-50 dark:bg-red-950/40 border border-stone-200 dark:border-stone-700 px-2 py-2 text-center text-[10px] font-semibold text-red-800 dark:text-red-400 uppercase tracking-wide leading-tight" style="min-width:{{ $col['min_width'] }}px">{!! $col['label'] !!}</th>
                 @endforeach
             </tr>
         </thead>
         <tbody>
             @foreach($grandTotalHourlyRows as $hourRow)
             @php($ddHourAttrs = 'data-dd-hour="' . $hourRow['hour'] . '"' . ($hourRow['date'] ? ' data-dd-cell-date="' . $hourRow['date'] . '"' : ''))
-            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                <td class="sticky-col sticky-col-body border border-slate-200 dark:border-slate-700 px-3 py-2.5 font-semibold text-primary whitespace-nowrap">{{ $hourRow['label'] }}</td>
-                <td class="border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center font-bold text-slate-800 dark:text-slate-100 {{ $hourRow['row']['total'] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}"
+            <tr class="hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors">
+                <td class="sticky-col sticky-col-body border border-stone-200 dark:border-stone-700 px-3 py-2.5 font-semibold text-primary whitespace-nowrap">{{ $hourRow['label'] }}</td>
+                <td class="border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center font-bold text-stone-800 dark:text-stone-100 {{ $hourRow['row']['total'] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}"
                     @if($hourRow['row']['total']) data-drilldown {!! $ddHourAttrs !!} title="Click to see the orders behind this total" @endif>{{ $hourRow['row']['total'] ?: '' }}</td>
-                <td class="border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center font-bold text-slate-800 dark:text-slate-100 {{ $hourRow['row']['total_called'] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center font-bold text-stone-800 dark:text-stone-100 {{ $hourRow['row']['total_called'] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}"
                     @if($hourRow['row']['total_called']) data-drilldown {!! $ddHourAttrs !!} data-dd-column="total_called" title="Click to see the orders behind this total" @endif>{{ $hourRow['row']['total_called'] ?: '' }}</td>
                 @foreach($answeredCols as $col)
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center {{ !empty($col['highlight']) ? 'text-green-700 dark:text-green-400 font-semibold' : 'text-slate-700 dark:text-slate-200' }} {{ $hourRow['row'][$col['key']] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center {{ !empty($col['highlight']) ? 'text-green-700 dark:text-green-400 font-semibold' : 'text-stone-700 dark:text-stone-200' }} {{ $hourRow['row'][$col['key']] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}"
                     @if($hourRow['row'][$col['key']]) data-drilldown {!! $ddHourAttrs !!} data-dd-column="{{ $col['key'] }}" title="Click to see the orders behind this total" @endif>{{ $hourRow['row'][$col['key']] ?: '' }}</td>
                 @endforeach
                 @foreach($unansweredCols as $col)
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center text-slate-700 dark:text-slate-200 {{ $hourRow['row'][$col['key']] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center text-stone-700 dark:text-stone-200 {{ $hourRow['row'][$col['key']] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}"
                     @if($hourRow['row'][$col['key']]) data-drilldown {!! $ddHourAttrs !!} data-dd-column="{{ $col['key'] }}" title="Click to see the orders behind this total" @endif>{{ $hourRow['row'][$col['key']] ?: '' }}</td>
                 @endforeach
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['restocking'] ? 'text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : 'text-slate-300 dark:text-slate-600' }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['restocking'] ? 'text-stone-700 dark:text-stone-200 cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : 'text-stone-300 dark:text-stone-600' }}"
                     @if($hourRow['row']['restocking']) data-drilldown {!! $ddHourAttrs !!} data-dd-column="restocking" title="Click to see the orders behind this total" @endif>{{ $hourRow['row']['restocking'] ?: '' }}</td>
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['excess'] ? 'text-rose-700 dark:text-rose-400 cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : 'text-slate-300 dark:text-slate-600' }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['excess'] ? 'text-rose-700 dark:text-rose-400 cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : 'text-stone-300 dark:text-stone-600' }}"
                     @if($hourRow['row']['excess']) data-drilldown {!! $ddHourAttrs !!} data-dd-column="excess" title="Click to see the orders behind this total" @endif>{{ $hourRow['row']['excess'] }}</td>
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['pick_up_rate'] !== null ? 'text-blue-700 dark:text-blue-400' : 'text-slate-300 dark:text-slate-600' }}">{{ $hourRow['row']['pick_up_rate'] !== null ? $hourRow['row']['pick_up_rate'].'%' : '—' }}</td>
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['conversion_rate'] !== null ? 'text-orange-700 dark:text-orange-400' : 'text-slate-300 dark:text-slate-600' }}">{{ $hourRow['row']['conversion_rate'] !== null ? $hourRow['row']['conversion_rate'].'%' : '—' }}</td>
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['upselling_rate'] !== null ? 'text-yellow-700 dark:text-yellow-400' : 'text-slate-300 dark:text-slate-600' }}">{{ $hourRow['row']['upselling_rate'] !== null ? $hourRow['row']['upselling_rate'].'%' : '—' }}</td>
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['pick_up_rate'] !== null ? 'text-blue-700 dark:text-blue-400' : 'text-stone-300 dark:text-stone-600' }}">{{ $hourRow['row']['pick_up_rate'] !== null ? $hourRow['row']['pick_up_rate'].'%' : '—' }}</td>
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['conversion_rate'] !== null ? 'text-orange-700 dark:text-orange-400' : 'text-stone-300 dark:text-stone-600' }}">{{ $hourRow['row']['conversion_rate'] !== null ? $hourRow['row']['conversion_rate'].'%' : '—' }}</td>
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['upselling_rate'] !== null ? 'text-amber-700 dark:text-amber-400' : 'text-stone-300 dark:text-stone-600' }}">{{ $hourRow['row']['upselling_rate'] !== null ? $hourRow['row']['upselling_rate'].'%' : '—' }}</td>
             </tr>
             @endforeach
 
-            <tr class="bg-slate-900 text-white font-bold">
-                <td class="sticky-col sticky-col-footer border border-slate-700 px-3 py-3 uppercase tracking-wider text-[11px]">Total</td>
-                <td class="border border-slate-700 px-3 py-3 text-center {{ $grandTotal['total'] ? 'cursor-pointer hover:bg-yellow-950/40' : '' }}"
+            <tr class="bg-stone-900 text-white font-bold">
+                <td class="sticky-col sticky-col-footer border border-stone-700 px-3 py-3 uppercase tracking-wider text-[11px]">Total</td>
+                <td class="border border-stone-700 px-3 py-3 text-center {{ $grandTotal['total'] ? 'cursor-pointer hover:bg-amber-950/40' : '' }}"
                     @if($grandTotal['total']) data-drilldown title="Click to see the orders behind this total" @endif>{{ $grandTotal['total'] ?: '' }}</td>
-                <td class="border border-slate-700 px-3 py-3 text-center {{ $grandTotal['total_called'] ? 'cursor-pointer hover:bg-yellow-950/40' : '' }}"
+                <td class="border border-stone-700 px-3 py-3 text-center {{ $grandTotal['total_called'] ? 'cursor-pointer hover:bg-amber-950/40' : '' }}"
                     @if($grandTotal['total_called']) data-drilldown data-dd-column="total_called" title="Click to see the orders behind this total" @endif>{{ $grandTotal['total_called'] ?: '' }}</td>
                 @foreach($answeredCols as $col)
-                <td class="border border-slate-700 px-2 py-3 text-center {{ !empty($col['highlight']) ? 'text-green-300' : '' }} {{ $grandTotal[$col['key']] ? 'cursor-pointer hover:bg-yellow-950/40' : '' }}"
+                <td class="border border-stone-700 px-2 py-3 text-center {{ !empty($col['highlight']) ? 'text-green-300' : '' }} {{ $grandTotal[$col['key']] ? 'cursor-pointer hover:bg-amber-950/40' : '' }}"
                     @if($grandTotal[$col['key']]) data-drilldown data-dd-column="{{ $col['key'] }}" title="Click to see the orders behind this total" @endif>{{ $grandTotal[$col['key']] ?: '' }}</td>
                 @endforeach
                 @foreach($unansweredCols as $col)
-                <td class="border border-slate-700 px-2 py-3 text-center {{ $grandTotal[$col['key']] ? 'cursor-pointer hover:bg-yellow-950/40' : '' }}"
+                <td class="border border-stone-700 px-2 py-3 text-center {{ $grandTotal[$col['key']] ? 'cursor-pointer hover:bg-amber-950/40' : '' }}"
                     @if($grandTotal[$col['key']]) data-drilldown data-dd-column="{{ $col['key'] }}" title="Click to see the orders behind this total" @endif>{{ $grandTotal[$col['key']] ?: '' }}</td>
                 @endforeach
-                <td class="border border-slate-700 px-2 py-3 text-center {{ $grandTotal['restocking'] ? 'cursor-pointer hover:bg-yellow-950/40' : '' }}"
+                <td class="border border-stone-700 px-2 py-3 text-center {{ $grandTotal['restocking'] ? 'cursor-pointer hover:bg-amber-950/40' : '' }}"
                     @if($grandTotal['restocking']) data-drilldown data-dd-column="restocking" title="Click to see the orders behind this total" @endif>{{ $grandTotal['restocking'] ?: '' }}</td>
-                <td class="border border-slate-700 px-2 py-3 text-center text-rose-300 {{ $grandTotal['excess'] ? 'cursor-pointer hover:bg-yellow-950/40' : '' }}"
+                <td class="border border-stone-700 px-2 py-3 text-center text-rose-300 {{ $grandTotal['excess'] ? 'cursor-pointer hover:bg-amber-950/40' : '' }}"
                     @if($grandTotal['excess']) data-drilldown data-dd-column="excess" title="Click to see the orders behind this total" @endif>{{ $grandTotal['excess'] ?: '' }}</td>
-                <td class="border border-slate-700 px-2 py-3 text-center text-blue-300">{{ $grandTotal['pick_up_rate'] !== null ? $grandTotal['pick_up_rate'].'%' : '—' }}</td>
-                <td class="border border-slate-700 px-2 py-3 text-center text-orange-300">{{ $grandTotal['conversion_rate'] !== null ? $grandTotal['conversion_rate'].'%' : '—' }}</td>
-                <td class="border border-slate-700 px-2 py-3 text-center text-yellow-300">{{ $grandTotal['upselling_rate'] !== null ? $grandTotal['upselling_rate'].'%' : '—' }}</td>
+                <td class="border border-stone-700 px-2 py-3 text-center text-blue-300">{{ $grandTotal['pick_up_rate'] !== null ? $grandTotal['pick_up_rate'].'%' : '—' }}</td>
+                <td class="border border-stone-700 px-2 py-3 text-center text-orange-300">{{ $grandTotal['conversion_rate'] !== null ? $grandTotal['conversion_rate'].'%' : '—' }}</td>
+                <td class="border border-stone-700 px-2 py-3 text-center text-amber-300">{{ $grandTotal['upselling_rate'] !== null ? $grandTotal['upselling_rate'].'%' : '—' }}</td>
             </tr>
         </tbody>
     </table>
@@ -356,19 +362,19 @@
 @endif
 
 @forelse($productTables as $table)
-<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden mb-6">
-    <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-        <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200 font-mono">
+<div class="bg-white dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 shadow-sm overflow-hidden mb-6">
+    <div class="px-5 py-3.5 border-b border-stone-100 dark:border-stone-700 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-stone-700 dark:text-stone-200 font-mono">
             <span data-product-name data-product-real="{{ $table['product']->display_name }}" data-product-index="{{ $loop->index + 1 }}">{{ $table['product']->display_name }}</span>
         </h2>
         <div class="flex items-center gap-3">
-            <span class="text-xs font-mono text-slate-400">{{ $table['total']['total'] }} {{ \Illuminate\Support\Str::plural('lead', $table['total']['total']) }}</span>
+            <span class="text-xs font-mono text-stone-400">{{ $table['total']['total'] }} {{ \Illuminate\Support\Str::plural('lead', $table['total']['total']) }}</span>
             @include('partials.table-actions', ['target' => 'productTable-' . $loop->index, 'name' => \Illuminate\Support\Str::slug($table['product']->display_name), 'chart' => 'productChart-' . $loop->index, 'title' => $table['product']->display_name, 'subtitle' => $snapshotDateLabel])
         </div>
     </div>
 
     @if(empty($table['hourlyRows']))
-    <div class="py-12 text-center font-mono text-xs text-slate-400">No leads for {{ $rangeLabel }}</div>
+    <div class="py-12 text-center font-mono text-xs text-stone-400">No leads for {{ $rangeLabel }}</div>
     @else
     <div class="flex flex-col lg:flex-row gap-4">
     {{-- Every cell here is drilldown-enabled, including the hourly rows
@@ -378,81 +384,81 @@
          reproducible via data-dd-hour (+ data-dd-cell-date for 'last24h' mode,
          where one row can belong to yesterday or today). --}}
     <div class="overflow-x-auto flex-1 min-w-0" id="productTable-{{ $loop->index }}" data-scroll-shadow
-         data-dd-team="{{ $selectedTeam }}" data-dd-endpoint="{{ route('leads-report.drilldown') }}" data-dd-date-from="{{ $dateFrom }}" data-dd-date-to="{{ $dateTo }}">
+         data-dd-team="{{ $selectedTeam }}" data-dd-endpoint="{{ route('leads-report.drilldown') }}" data-dd-product-status="{{ $productStatus }}" data-dd-date-from="{{ $dateFrom }}" data-dd-date-to="{{ $dateTo }}">
     <table class="w-full border-collapse text-xs font-mono" style="min-width:1300px">
         <thead>
             <tr>
-                <th rowspan="2" class="sticky-col bg-yellow-50 dark:bg-yellow-950 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-left text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide whitespace-nowrap" style="min-width:110px">Time</th>
-                <th rowspan="2" class="bg-yellow-50 dark:bg-yellow-950/40 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide whitespace-nowrap">New<br>Leads</th>
-                <th rowspan="2" class="bg-yellow-50 dark:bg-yellow-950/40 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide whitespace-nowrap">Called<br>Leads</th>
-                <th colspan="{{ $answeredCols->count() }}" class="bg-green-200 dark:bg-green-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 text-center text-[11px] font-bold text-green-900 dark:text-green-200 uppercase tracking-wide">Answered Called Leads</th>
-                <th colspan="{{ $unansweredCols->count() }}" class="bg-red-200 dark:bg-red-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 text-center text-[11px] font-bold text-red-900 dark:text-red-200 uppercase tracking-wide">Unanswered Call Leads</th>
-                <th rowspan="2" class="bg-black border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-white uppercase tracking-wide whitespace-nowrap" style="min-width:80px">Excluded<br>Leads</th>
-                <th rowspan="2" class="bg-rose-300 dark:bg-rose-900/70 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-rose-900 dark:text-rose-200 uppercase tracking-wide whitespace-nowrap" style="min-width:80px">Excess<br>Leads</th>
-                <th rowspan="2" class="bg-blue-100 dark:bg-blue-900/50 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-blue-900 dark:text-blue-200 uppercase tracking-wide leading-tight" style="min-width:90px">Pick-up<br>Rate</th>
-                <th rowspan="2" class="bg-orange-100 dark:bg-orange-900/50 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-orange-900 dark:text-orange-200 uppercase tracking-wide leading-tight" style="min-width:90px">Conversion<br>Rate</th>
-                <th rowspan="2" class="bg-yellow-100 dark:bg-yellow-900/50 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center text-[11px] font-bold text-yellow-900 dark:text-yellow-200 uppercase tracking-wide leading-tight" style="min-width:90px">Upselling<br>Rate</th>
+                <th rowspan="2" class="sticky-col bg-amber-50 dark:bg-amber-950 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-left text-[11px] font-bold text-stone-700 dark:text-stone-200 uppercase tracking-wide whitespace-nowrap" style="min-width:110px">Time</th>
+                <th rowspan="2" class="bg-amber-50 dark:bg-amber-950/40 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-stone-700 dark:text-stone-200 uppercase tracking-wide whitespace-nowrap">New<br>Leads</th>
+                <th rowspan="2" class="bg-amber-50 dark:bg-amber-950/40 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-stone-700 dark:text-stone-200 uppercase tracking-wide whitespace-nowrap">Called<br>Leads</th>
+                <th colspan="{{ $answeredCols->count() }}" class="bg-green-200 dark:bg-green-900/60 border border-stone-200 dark:border-stone-700 px-3 py-2 text-center text-[11px] font-bold text-green-900 dark:text-green-200 uppercase tracking-wide">Answered Called Leads</th>
+                <th colspan="{{ $unansweredCols->count() }}" class="bg-red-200 dark:bg-red-900/60 border border-stone-200 dark:border-stone-700 px-3 py-2 text-center text-[11px] font-bold text-red-900 dark:text-red-200 uppercase tracking-wide">Unanswered Call Leads</th>
+                <th rowspan="2" class="bg-black border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-white uppercase tracking-wide whitespace-nowrap" style="min-width:80px">Excluded<br>Leads</th>
+                <th rowspan="2" class="bg-rose-300 dark:bg-rose-900/70 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-rose-900 dark:text-rose-200 uppercase tracking-wide whitespace-nowrap" style="min-width:80px">Excess<br>Leads</th>
+                <th rowspan="2" class="bg-blue-100 dark:bg-blue-900/50 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-blue-900 dark:text-blue-200 uppercase tracking-wide leading-tight" style="min-width:90px">Pick-up<br>Rate</th>
+                <th rowspan="2" class="bg-orange-100 dark:bg-orange-900/50 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-orange-900 dark:text-orange-200 uppercase tracking-wide leading-tight" style="min-width:90px">Conversion<br>Rate</th>
+                <th rowspan="2" class="bg-amber-100 dark:bg-amber-900/50 border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center text-[11px] font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wide leading-tight" style="min-width:90px">Upselling<br>Rate</th>
             </tr>
             <tr>
                 @foreach($answeredCols as $col)
-                <th class="bg-green-50 dark:bg-green-950/40 border border-slate-200 dark:border-slate-700 px-2 py-2 text-center text-[10px] font-semibold text-green-800 dark:text-green-400 uppercase tracking-wide leading-tight" style="min-width:{{ $col['min_width'] }}px">{!! $col['label'] !!}</th>
+                <th class="bg-green-50 dark:bg-green-950/40 border border-stone-200 dark:border-stone-700 px-2 py-2 text-center text-[10px] font-semibold text-green-800 dark:text-green-400 uppercase tracking-wide leading-tight" style="min-width:{{ $col['min_width'] }}px">{!! $col['label'] !!}</th>
                 @endforeach
                 @foreach($unansweredCols as $col)
-                <th class="bg-red-50 dark:bg-red-950/40 border border-slate-200 dark:border-slate-700 px-2 py-2 text-center text-[10px] font-semibold text-red-800 dark:text-red-400 uppercase tracking-wide leading-tight" style="min-width:{{ $col['min_width'] }}px">{!! $col['label'] !!}</th>
+                <th class="bg-red-50 dark:bg-red-950/40 border border-stone-200 dark:border-stone-700 px-2 py-2 text-center text-[10px] font-semibold text-red-800 dark:text-red-400 uppercase tracking-wide leading-tight" style="min-width:{{ $col['min_width'] }}px">{!! $col['label'] !!}</th>
                 @endforeach
             </tr>
         </thead>
         <tbody>
             @foreach($table['hourlyRows'] as $hourRow)
             @php($ddHourAttrs = 'data-dd-cell-product="' . $table['product']->id . '" data-dd-hour="' . $hourRow['hour'] . '"' . ($hourRow['date'] ? ' data-dd-cell-date="' . $hourRow['date'] . '"' : ''))
-            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                <td class="sticky-col sticky-col-body border border-slate-200 dark:border-slate-700 px-3 py-2.5 font-semibold text-primary whitespace-nowrap">{{ $hourRow['label'] }}</td>
-                <td class="border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center font-bold text-slate-800 dark:text-slate-100 {{ $hourRow['row']['total'] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}"
+            <tr class="hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors">
+                <td class="sticky-col sticky-col-body border border-stone-200 dark:border-stone-700 px-3 py-2.5 font-semibold text-primary whitespace-nowrap">{{ $hourRow['label'] }}</td>
+                <td class="border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center font-bold text-stone-800 dark:text-stone-100 {{ $hourRow['row']['total'] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}"
                     @if($hourRow['row']['total']) data-drilldown {!! $ddHourAttrs !!} title="Click to see the orders behind this total" @endif>{{ $hourRow['row']['total'] ?: '' }}</td>
-                <td class="border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-center font-bold text-slate-800 dark:text-slate-100 {{ $hourRow['row']['total_called'] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-3 py-2.5 text-center font-bold text-stone-800 dark:text-stone-100 {{ $hourRow['row']['total_called'] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}"
                     @if($hourRow['row']['total_called']) data-drilldown {!! $ddHourAttrs !!} data-dd-column="total_called" title="Click to see the orders behind this total" @endif>{{ $hourRow['row']['total_called'] ?: '' }}</td>
                 @foreach($answeredCols as $col)
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center {{ !empty($col['highlight']) ? 'text-green-700 dark:text-green-400 font-semibold' : 'text-slate-700 dark:text-slate-200' }} {{ $hourRow['row'][$col['key']] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center {{ !empty($col['highlight']) ? 'text-green-700 dark:text-green-400 font-semibold' : 'text-stone-700 dark:text-stone-200' }} {{ $hourRow['row'][$col['key']] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}"
                     @if($hourRow['row'][$col['key']]) data-drilldown {!! $ddHourAttrs !!} data-dd-column="{{ $col['key'] }}" title="Click to see the orders behind this total" @endif>{{ $hourRow['row'][$col['key']] ?: '' }}</td>
                 @endforeach
                 @foreach($unansweredCols as $col)
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center text-slate-700 dark:text-slate-200 {{ $hourRow['row'][$col['key']] ? 'cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : '' }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center text-stone-700 dark:text-stone-200 {{ $hourRow['row'][$col['key']] ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : '' }}"
                     @if($hourRow['row'][$col['key']]) data-drilldown {!! $ddHourAttrs !!} data-dd-column="{{ $col['key'] }}" title="Click to see the orders behind this total" @endif>{{ $hourRow['row'][$col['key']] ?: '' }}</td>
                 @endforeach
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['restocking'] ? 'text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : 'text-slate-300 dark:text-slate-600' }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['restocking'] ? 'text-stone-700 dark:text-stone-200 cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : 'text-stone-300 dark:text-stone-600' }}"
                     @if($hourRow['row']['restocking']) data-drilldown {!! $ddHourAttrs !!} data-dd-column="restocking" title="Click to see the orders behind this total" @endif>{{ $hourRow['row']['restocking'] ?: '' }}</td>
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['excess'] ? 'text-rose-700 dark:text-rose-400 cursor-pointer hover:bg-yellow-50 dark:hover:bg-yellow-950/30' : 'text-slate-300 dark:text-slate-600' }}"
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['excess'] ? 'text-rose-700 dark:text-rose-400 cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30' : 'text-stone-300 dark:text-stone-600' }}"
                     @if($hourRow['row']['excess']) data-drilldown {!! $ddHourAttrs !!} data-dd-column="excess" title="Click to see the orders behind this total" @endif>{{ $hourRow['row']['excess'] }}</td>
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['pick_up_rate'] !== null ? 'text-blue-700 dark:text-blue-400' : 'text-slate-300 dark:text-slate-600' }}">{{ $hourRow['row']['pick_up_rate'] !== null ? $hourRow['row']['pick_up_rate'].'%' : '—' }}</td>
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['conversion_rate'] !== null ? 'text-orange-700 dark:text-orange-400' : 'text-slate-300 dark:text-slate-600' }}">{{ $hourRow['row']['conversion_rate'] !== null ? $hourRow['row']['conversion_rate'].'%' : '—' }}</td>
-                <td class="border border-slate-200 dark:border-slate-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['upselling_rate'] !== null ? 'text-yellow-700 dark:text-yellow-400' : 'text-slate-300 dark:text-slate-600' }}">{{ $hourRow['row']['upselling_rate'] !== null ? $hourRow['row']['upselling_rate'].'%' : '—' }}</td>
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['pick_up_rate'] !== null ? 'text-blue-700 dark:text-blue-400' : 'text-stone-300 dark:text-stone-600' }}">{{ $hourRow['row']['pick_up_rate'] !== null ? $hourRow['row']['pick_up_rate'].'%' : '—' }}</td>
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['conversion_rate'] !== null ? 'text-orange-700 dark:text-orange-400' : 'text-stone-300 dark:text-stone-600' }}">{{ $hourRow['row']['conversion_rate'] !== null ? $hourRow['row']['conversion_rate'].'%' : '—' }}</td>
+                <td class="border border-stone-200 dark:border-stone-700 px-2 py-2.5 text-center font-semibold {{ $hourRow['row']['upselling_rate'] !== null ? 'text-amber-700 dark:text-amber-400' : 'text-stone-300 dark:text-stone-600' }}">{{ $hourRow['row']['upselling_rate'] !== null ? $hourRow['row']['upselling_rate'].'%' : '—' }}</td>
             </tr>
             @endforeach
 
             {{-- TOTAL row — the only row in this table with working drill-down;
                  see the wrapper div's own comment above for why the hourly
                  rows above it don't get the same treatment. --}}
-            <tr class="bg-slate-900 text-white font-bold">
-                <td class="sticky-col sticky-col-footer border border-slate-700 px-3 py-3 uppercase tracking-wider text-[11px]">Total</td>
-                <td class="border border-slate-700 px-3 py-3 text-center {{ $table['total']['total'] ? 'cursor-pointer hover:bg-yellow-900/40' : '' }}"
+            <tr class="bg-stone-900 text-white font-bold">
+                <td class="sticky-col sticky-col-footer border border-stone-700 px-3 py-3 uppercase tracking-wider text-[11px]">Total</td>
+                <td class="border border-stone-700 px-3 py-3 text-center {{ $table['total']['total'] ? 'cursor-pointer hover:bg-amber-900/40' : '' }}"
                     @if($table['total']['total']) data-drilldown data-dd-cell-product="{{ $table['product']->id }}" title="Click to see the orders behind this total" @endif>{{ $table['total']['total'] ?: '' }}</td>
-                <td class="border border-slate-700 px-3 py-3 text-center {{ $table['total']['total_called'] ? 'cursor-pointer hover:bg-yellow-900/40' : '' }}"
+                <td class="border border-stone-700 px-3 py-3 text-center {{ $table['total']['total_called'] ? 'cursor-pointer hover:bg-amber-900/40' : '' }}"
                     @if($table['total']['total_called']) data-drilldown data-dd-cell-product="{{ $table['product']->id }}" data-dd-column="total_called" title="Click to see the orders behind this total" @endif>{{ $table['total']['total_called'] ?: '' }}</td>
                 @foreach($answeredCols as $col)
-                <td class="border border-slate-700 px-2 py-3 text-center {{ !empty($col['highlight']) ? 'text-green-300' : '' }} {{ $table['total'][$col['key']] ? 'cursor-pointer hover:bg-yellow-900/40' : '' }}"
+                <td class="border border-stone-700 px-2 py-3 text-center {{ !empty($col['highlight']) ? 'text-green-300' : '' }} {{ $table['total'][$col['key']] ? 'cursor-pointer hover:bg-amber-900/40' : '' }}"
                     @if($table['total'][$col['key']]) data-drilldown data-dd-cell-product="{{ $table['product']->id }}" data-dd-column="{{ $col['key'] }}" title="Click to see the orders behind this total" @endif>{{ $table['total'][$col['key']] ?: '' }}</td>
                 @endforeach
                 @foreach($unansweredCols as $col)
-                <td class="border border-slate-700 px-2 py-3 text-center {{ $table['total'][$col['key']] ? 'cursor-pointer hover:bg-yellow-900/40' : '' }}"
+                <td class="border border-stone-700 px-2 py-3 text-center {{ $table['total'][$col['key']] ? 'cursor-pointer hover:bg-amber-900/40' : '' }}"
                     @if($table['total'][$col['key']]) data-drilldown data-dd-cell-product="{{ $table['product']->id }}" data-dd-column="{{ $col['key'] }}" title="Click to see the orders behind this total" @endif>{{ $table['total'][$col['key']] ?: '' }}</td>
                 @endforeach
-                <td class="border border-slate-700 px-2 py-3 text-center {{ $table['total']['restocking'] ? 'cursor-pointer hover:bg-yellow-900/40' : '' }}"
+                <td class="border border-stone-700 px-2 py-3 text-center {{ $table['total']['restocking'] ? 'cursor-pointer hover:bg-amber-900/40' : '' }}"
                     @if($table['total']['restocking']) data-drilldown data-dd-cell-product="{{ $table['product']->id }}" data-dd-column="restocking" title="Click to see the orders behind this total" @endif>{{ $table['total']['restocking'] ?: '' }}</td>
-                <td class="border border-slate-700 px-2 py-3 text-center text-rose-300 {{ $table['total']['excess'] ? 'cursor-pointer hover:bg-yellow-900/40' : '' }}"
+                <td class="border border-stone-700 px-2 py-3 text-center text-rose-300 {{ $table['total']['excess'] ? 'cursor-pointer hover:bg-amber-900/40' : '' }}"
                     @if($table['total']['excess']) data-drilldown data-dd-cell-product="{{ $table['product']->id }}" data-dd-column="excess" title="Click to see the orders behind this total" @endif>{{ $table['total']['excess'] ?: '' }}</td>
-                <td class="border border-slate-700 px-2 py-3 text-center text-blue-300">{{ $table['total']['pick_up_rate'] !== null ? $table['total']['pick_up_rate'].'%' : '—' }}</td>
-                <td class="border border-slate-700 px-2 py-3 text-center text-orange-300">{{ $table['total']['conversion_rate'] !== null ? $table['total']['conversion_rate'].'%' : '—' }}</td>
-                <td class="border border-slate-700 px-2 py-3 text-center text-yellow-300">{{ $table['total']['upselling_rate'] !== null ? $table['total']['upselling_rate'].'%' : '—' }}</td>
+                <td class="border border-stone-700 px-2 py-3 text-center text-blue-300">{{ $table['total']['pick_up_rate'] !== null ? $table['total']['pick_up_rate'].'%' : '—' }}</td>
+                <td class="border border-stone-700 px-2 py-3 text-center text-orange-300">{{ $table['total']['conversion_rate'] !== null ? $table['total']['conversion_rate'].'%' : '—' }}</td>
+                <td class="border border-stone-700 px-2 py-3 text-center text-amber-300">{{ $table['total']['upselling_rate'] !== null ? $table['total']['upselling_rate'].'%' : '—' }}</td>
             </tr>
         </tbody>
     </table>
@@ -466,8 +472,8 @@
     @endif
 </div>
 @empty
-<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm py-16 text-center font-mono text-xs text-slate-400 mb-6">
-    No products configured for {{ $teams[$selectedTeam] ?? $selectedTeam }}.
+<div class="bg-white dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 shadow-sm py-16 text-center font-mono text-xs text-stone-400 mb-6">
+    No {{ $productStatus === 'all' ? '' : $productStatus . ' ' }}products to show for {{ $teams[$selectedTeam] ?? $selectedTeam }}.
 </div>
 @endforelse
 
@@ -501,12 +507,13 @@
          chosen); the Last 24h button below overrides it back as the submitter. --}}
     <input type="hidden" name="team" value="{{ $selectedTeam }}">
     <input type="hidden" name="range" value="{{ $mode }}">
+    <input type="hidden" name="product_status" value="{{ $productStatus }}">
 
-    <div class="flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
+    <div class="flex rounded-lg border border-stone-200 dark:border-stone-700 overflow-hidden">
         @foreach($teams as $key => $label)
         <button type="submit" name="team" value="{{ $key }}" data-filter-btn
                 class="px-3 py-1.5 text-xs font-semibold font-mono cursor-pointer transition-colors duration-200 motion-reduce:transition-none
-                       {{ $selectedTeam === $key ? 'bg-primary text-white' : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800' }}">
+                       {{ $selectedTeam === $key ? 'bg-primary text-white' : 'bg-white dark:bg-stone-900 text-stone-500 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-800' }}">
             {{ $label }}
         </button>
         @endforeach
@@ -521,7 +528,7 @@
     ])
 
     <button type="submit" title="Sync" aria-label="Sync orders"
-            class="inline-flex items-center justify-center w-8 h-8 bg-yellow-700 hover:bg-yellow-800 text-white rounded-full transition-colors cursor-pointer shrink-0">
+            class="inline-flex items-center justify-center w-8 h-8 bg-amber-700 hover:bg-amber-800 text-white rounded-full transition-colors cursor-pointer shrink-0">
         <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
             <path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 01.359.852L12.982 9.75h7.268a.75.75 0 01.548 1.262l-10.5 11.25a.75.75 0 01-1.272-.71l1.992-7.302H3.75a.75.75 0 01-.548-1.262l10.5-11.25a.75.75 0 01.913-.143z" clip-rule="evenodd"/>
         </svg>

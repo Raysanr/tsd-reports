@@ -30,7 +30,7 @@
     </div>
     <div class="flex flex-col lg:flex-row gap-4">
     <div class="overflow-x-auto flex-1 min-w-0" id="{{ $tableId }}" data-scroll-shadow
-         data-dd-team="{{ $ddTeam }}" data-dd-endpoint="{{ route('leads-report.drilldown') }}" data-dd-date-from="{{ $dateFrom }}" data-dd-date-to="{{ $dateTo }}">
+         data-dd-team="{{ $ddTeam }}" data-dd-endpoint="{{ route('leads-report.drilldown') }}" data-dd-product-status="{{ $productStatus }}" data-dd-date-from="{{ $dateFrom }}" data-dd-date-to="{{ $dateTo }}">
     <table class="w-full border-collapse text-xs font-mono" style="min-width:1400px">
 @else
 <div class="flex items-center justify-end gap-3 mb-2">
@@ -41,7 +41,7 @@
 
 <div class="flex flex-col lg:flex-row gap-4">
 <div class="overflow-auto bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex-1 min-w-0" style="max-height:calc(100vh - 180px)" id="{{ $tableId }}" data-sortable-table data-scroll-shadow
-     data-dd-team="all" data-dd-endpoint="{{ route('leads-report.drilldown') }}" data-dd-date-from="{{ $dateFrom }}" data-dd-date-to="{{ $dateTo }}">
+     data-dd-team="all" data-dd-endpoint="{{ route('leads-report.drilldown') }}" data-dd-product-status="{{ $productStatus }}" data-dd-date-from="{{ $dateFrom }}" data-dd-date-to="{{ $dateTo }}">
 <table class="w-full border-collapse text-xs font-mono" style="min-width:1400px">
 @endif
     <thead class="sticky top-0 z-20 shadow-sm">

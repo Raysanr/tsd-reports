@@ -18,6 +18,7 @@ class Product extends Model
 
     protected $casts = [
         'is_hidden'            => 'boolean',
+        'is_active'            => 'boolean',
         'has_cost_allocation'  => 'boolean',
         'pancake_product_ids'  => 'array',
     ];

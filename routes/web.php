@@ -106,6 +106,9 @@ Route::middleware(['auth', 'active', 'last-seen', 'guest-modules', 'normal-pages
         // pattern every other admin-only page in this app already uses.
         Route::get('/insights', [InsightsController::class, 'index'])->name('insights');
 
+        // Leads Report's Active / Inactive product checklist.
+        Route::post('/leads-report/product-status', [LeadsReportController::class, 'updateProductStatus'])->name('leads-report.product-status');
+
         Route::get('/tsa-management',             [TsaManagementController::class, 'index'])->name('tsa-management');
         Route::get('/tsa-management/pos-users',   [TsaManagementController::class, 'searchPosUsers'])->name('tsa-management.pos-users');
         Route::get('/tsa-management/tags',        [TsaManagementController::class, 'searchTags'])->name('tsa-management.tags');

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\TsaShift;
+use App\Support\ActivityLogger;
 use App\Support\HourFormatter;
 use App\Support\ProductPerformance;
 use App\Support\Teams;
@@ -15,6 +16,58 @@ use Illuminate\Support\Collection;
 
 class LeadsReportController extends Controller
 {
+    private const PRODUCT_STATUSES = ['active', 'inactive', 'all'];
+
+    /** Un-hidden products split by the page's Active / Inactive / All filter:
+     *  [the ones shown, the ones the filter leaves out]. Rows, totals, charts
+     *  and hourly tables are all built from the first list, so they always agree. */
+    private function splitByStatus(Collection $products, string $status): array
+    {
+        $visible = $products->where('is_hidden', false);
+        if ($status === 'all') {
+            return [$visible->values(), collect()];
+        }
+
+        [$shown, $others] = $visible->partition(fn ($p) => $p->is_active === ($status === 'active'));
+
+        return [$shown->values(), $others->values()];
+    }
+
+    /** Total Leads of $others in $orders, counted the same way as the rows. */
+    private function leadsOf(Collection $others, Collection $orders, Collection $products): int
+    {
+        return (int) $others->sum(fn ($p) => ProductPerformance::buildRow($p, $orders, $products)['total']);
+    }
+
+    /** Saves the admins' checklist: listed and ticked = active, listed and
+     *  unticked = inactive. Products not on the submitted list are untouched. */
+    public function updateProductStatus(Request $request)
+    {
+        $data = $request->validate([
+            'product_ids' => ['required', 'string', 'regex:/^\d+(,\d+)*$/'],
+            'active'      => ['array'],
+            'active.*'    => ['integer'],
+        ]);
+        $activeIds = array_map('intval', $data['active'] ?? []);
+
+        $changed = 0;
+        foreach (Product::whereIn('id', explode(',', $data['product_ids']))->get() as $product) {
+            $isActive = in_array($product->id, $activeIds, true);
+            if ($product->is_active === $isActive) continue;
+
+            $product->is_active = $isActive;
+            $product->save();
+            $changed++;
+            ActivityLogger::log(
+                $isActive ? 'product.activated' : 'product.deactivated', $product,
+                'Set "' . $product->display_name . '" as ' . ($isActive ? 'active' : 'inactive') . ' on the Leads Report.'
+            );
+        }
+
+        return redirect()->back(fallback: route('leads-report'))
+            ->with('success', $changed ? "Updated {$changed} " . \Illuminate\Support\Str::plural('product', $changed) . '.' : 'No changes.');
+    }
+
     public function index()
     {
         // Window mode: 'last24h' (rolling last 24 hours ending NOW) or 'dates'
@@ -57,6 +110,12 @@ class LeadsReportController extends Controller
             $to       = Carbon::parse($dateTo)->endOfDay();
         }
 
+        $productStatus = request('product_status', session('filters.leads_report.product_status', 'active'));
+        if (!in_array($productStatus, self::PRODUCT_STATUSES, true)) {
+            $productStatus = 'active';
+        }
+        session(['filters.leads_report.product_status' => $productStatus]);
+
         // Human label for the active window, shown on every card header. Computed
         // here (not team-specific) so both the per-team view below and the
         // cross-team "ALL" view can share it without recomputing.
@@ -75,7 +134,7 @@ class LeadsReportController extends Controller
         // from TSA Performance's old "ALL" view, which now shows the per-TSA
         // equivalent of this same table instead — see TsaPerformanceController::indexAll()).
         if ($selectedTeam === 'all') {
-            return $this->indexAll($dateFrom, $dateTo, $from, $to, $mode, $rangeLabel, $teamsConfig, $teams);
+            return $this->indexAll($dateFrom, $dateTo, $from, $to, $mode, $rangeLabel, $teamsConfig, $teams, $productStatus);
         }
 
         if (!array_key_exists($selectedTeam, $teamsConfig)) {
@@ -283,7 +342,8 @@ class LeadsReportController extends Controller
         // replacing the old "still shown when it has leads in range" carve-
         // out. $products (full list) is still what every buildRow() matches
         // against, so a visible product's own attribution doesn't shift.
-        $visibleProducts = $products->where('is_hidden', false)->values();
+        [$visibleProducts, $otherProducts] = $this->splitByStatus($products, $productStatus);
+        $otherStatusLeads = 0;
 
         // Exactly one of these two ends up populated, matching $applyShiftCutoff
         // below — declared here so the closure that reads both further down
@@ -315,6 +375,7 @@ class LeadsReportController extends Controller
                 ->get();
             $matchPoolBySlot = $matchPool->groupBy($slotKeyOf);
             $matchPoolTotal  = $matchPool;
+            $otherStatusLeads = $this->leadsOf($otherProducts, $matchPool, $products);
         } else {
             // Per product, per hour-of-day slot: a list of that DAY's own row,
             // one per day in range — summed into one row per (product, slot)
@@ -334,6 +395,7 @@ class LeadsReportController extends Controller
                     ->where('team', $orderTeam)
                     ->get();
                 $dayOrdersBySlot = $dayOrders->groupBy($slotKeyOf);
+                $otherStatusLeads += $this->leadsOf($otherProducts, $dayOrders, $products);
 
                 foreach ($visibleProducts as $product) {
                     foreach ($slots as $slot) {
@@ -479,7 +541,10 @@ class LeadsReportController extends Controller
 
         $metricCols = ProductPerformance::METRIC_COLUMNS;
 
+        $statusProducts = $products->where('is_hidden', false)->values();
+
         return view('leads-report', compact(
+            'productStatus', 'otherStatusLeads', 'statusProducts',
             'dateFrom', 'dateTo', 'selectedTeam', 'teams', 'mode', 'rangeLabel',
             'productTables', 'metricCols', 'grandTotal', 'grandTotalHourlyRows'
         ));
@@ -586,7 +651,7 @@ class LeadsReportController extends Controller
      *  TSA Performance's ALL view now shows the per-TSA equivalent instead. */
     private function indexAll(
         string $dateFrom, string $dateTo, Carbon $from, Carbon $to,
-        string $mode, string $rangeLabel, array $teamsConfig, array $teams
+        string $mode, string $rangeLabel, array $teamsConfig, array $teams, string $productStatus
     ) {
         $orderTeams = collect($teamsConfig)->pluck('order_team')->all();
 
@@ -601,7 +666,8 @@ class LeadsReportController extends Controller
         // Hidden products: no row, no share of any total — same rule as
         // index() (explicit request, 2026-10-17). $products stays the full
         // list for matching.
-        $visibleProducts = $products->where('is_hidden', false)->values();
+        [$visibleProducts, $otherProducts] = $this->splitByStatus($products, $productStatus);
+        $otherStatusLeads = 0;
 
         // Per-team breakdown built FIRST (2026-09-07, sixth revision — see
         // index()'s own shift-window comment for the full history): each
@@ -618,12 +684,13 @@ class LeadsReportController extends Controller
         // identical reason (see this method's git history for the original
         // comment on that root cause).
         $teamTables = collect($teamsConfig)
-            ->map(function ($t, $teamSlug) use ($products, $visibleProducts, $from, $to) {
+            ->map(function ($t, $teamSlug) use ($products, $visibleProducts, $otherProducts, &$otherStatusLeads, $from, $to) {
                 $rowsByProductId = $visibleProducts->mapWithKeys(fn ($p) => [$p->id => collect()]);
                 for ($cursor = $from->copy()->startOfDay(); $cursor->lte($to); $cursor->addDay()) {
                     $dayOrders = Order::whereRaw('COALESCE(pancake_inserted_at, pancake_created_at) BETWEEN ? AND ?', [$cursor->copy()->startOfDay(), $cursor->copy()->endOfDay()])
                         ->where('team', $t['order_team'])
                         ->get();
+                    $otherStatusLeads += $this->leadsOf($otherProducts, $dayOrders, $products);
                     foreach ($visibleProducts as $product) {
                         $rowsByProductId[$product->id]->push(ProductPerformance::buildRow($product, $dayOrders, $products));
                     }
@@ -696,6 +763,8 @@ class LeadsReportController extends Controller
         $grandTotal = ProductPerformance::sumRows($productRows);
 
         return view('leads-report-all', [
+            'productStatus' => $productStatus, 'otherStatusLeads' => $otherStatusLeads,
+            'statusProducts' => $products->where('is_hidden', false)->values(),
             'dateFrom'    => $dateFrom, 'dateTo' => $dateTo, 'mode' => $mode, 'rangeLabel' => $rangeLabel,
             'productRows' => $productRows, 'grandTotal' => $grandTotal, 'teamTables' => $teamTables,
             'teams'       => $teams, 'selectedTeam' => 'all', 'metricCols' => ProductPerformance::METRIC_COLUMNS,
@@ -792,7 +861,11 @@ class LeadsReportController extends Controller
         } else {
             $allProducts = Product::all();
             $pairs       = collect();
-            foreach ($allProducts as $p) {
+            // Only the products whose rows make up that Grand Total: un-hidden
+            // and matching the page's Active / Inactive filter.
+            $status = $request->query('product_status');
+            $status = in_array($status, self::PRODUCT_STATUSES, true) ? $status : 'all';
+            foreach ($this->splitByStatus($allProducts, $status)[0] as $p) {
                 foreach (ProductPerformance::matchingOrders($p, $matchPool, $allProducts) as $o) {
                     $pairs->push(['order' => $o, 'product' => $p]);
                 }

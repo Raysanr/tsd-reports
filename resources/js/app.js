@@ -966,6 +966,11 @@ function swapInputsForSnapshot(root) {
         // Grand Total row's own cells, which combine every product — same
         // "undefined stringifies to the literal text 'undefined'" fix
         // already applied to tsa/column/hour below (2026-09-07).
+        // Leads Report's Active / Inactive filter, so a Grand Total cell lists
+        // only the products it added up.
+        if (wrapper.dataset.ddProductStatus) {
+            params.set('product_status', wrapper.dataset.ddProductStatus);
+        }
         const cellProduct = cell.dataset.ddCellProduct || wrapper.dataset.ddProduct;
         if (cellProduct !== undefined && cellProduct !== '') {
             params.set('product', cellProduct);

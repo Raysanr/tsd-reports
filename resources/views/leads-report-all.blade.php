@@ -39,6 +39,9 @@
     $answeredCols   = collect($metricCols)->where('group', 'answered');
     $unansweredCols = collect($metricCols)->where('group', 'unanswered');
 
+    // "All Products" only when nothing is filtered out of the totals.
+    $shownLabel = $productRows->count() === $statusProducts->count() ? 'All Products' : ucfirst($productStatus) . ' Products';
+
     $chartsData = [];
     if ($grandTotal['total'] > 0) {
         $labels = $data = $colors = [];
@@ -68,6 +71,9 @@
     }
 @endphp
 
+@include('partials.product-status-filter')
+@include('partials.product-status-modal')
+
 {{-- ALL — one row per product, combined across every team, for the whole window
      (no hourly split). Moved here from TSA Performance's old "ALL" view, which now
      shows the per-TSA equivalent of this same table instead. --}}
@@ -77,8 +83,10 @@
         <path stroke-linecap="round" stroke-linejoin="round"
               d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
     </svg>
-    <p class="text-sm font-mono text-slate-400">No products configured</p>
+    <p class="text-sm font-mono text-slate-400">No {{ $productStatus === 'all' ? '' : $productStatus . ' ' }}products to show</p>
+    @if($statusProducts->isEmpty())
     <p class="text-xs font-mono text-slate-300 dark:text-slate-600">Add products on the Product Management page.</p>
+    @endif
 </div>
 @else
 
@@ -86,7 +94,7 @@
     'tableId' => 'productAllTable', 'rows' => $productRows, 'grandTotal' => $grandTotal,
     'answeredCols' => $answeredCols, 'unansweredCols' => $unansweredCols,
     'dateFrom' => $dateFrom, 'dateTo' => $dateTo, 'chartId' => 'allGrandTotalChart',
-    'exportName' => 'leads-report-all', 'exportTitle' => 'Leads Report — All Products, All Teams',
+    'exportName' => 'leads-report-all', 'exportTitle' => 'Leads Report — ' . $shownLabel . ', All Teams',
     'snapshotDateLabel' => $snapshotDateLabel,
 ])
 
@@ -124,6 +132,7 @@
          a team button directly) doesn't drop the currently selected window mode. --}}
     <input type="hidden" name="team" value="{{ $selectedTeam }}">
     <input type="hidden" name="range" value="{{ $mode }}">
+    <input type="hidden" name="product_status" value="{{ $productStatus }}">
 
     <div class="flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
         @foreach($teams as $key => $label)
