@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\TsaShift;
 use App\Support\OrderLifecycle;
+use App\Support\ProvinceRts;
 use App\Support\Teams;
 use Illuminate\Support\Carbon;
 
@@ -24,13 +25,14 @@ class RtsReportController extends Controller
             'filters.rts_report.date_to'   => $dateTo,
         ]);
 
-        // Funnel / Per Product / Stuck Orders tabs — only the open tab is computed.
+        // Funnel / Per Product / Heatmap / Stuck Orders tabs — only the open tab is computed.
         if ($tab !== 'tsa') {
-            $orders = $tab === 'stuck' ? null : OrderLifecycle::orders($dateFrom, $dateTo);
+            $orders = in_array($tab, ['stuck', 'heatmap'], true) ? null : OrderLifecycle::orders($dateFrom, $dateTo);
 
             return view('rts-report', compact('tab', 'dateFrom', 'dateTo') + match ($tab) {
                 'funnel'   => ['funnel' => OrderLifecycle::funnel($orders)],
                 'products' => ['productRows' => OrderLifecycle::productRows($orders), 'productTotal' => OrderLifecycle::row($orders)],
+                'heatmap'  => ['heat' => ProvinceRts::data()],
                 'stuck'    => ['stuckGroups' => OrderLifecycle::stuck()],
             });
         }

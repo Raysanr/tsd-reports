@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title', 'RTS / Delivered')
-@section('subtitle', 'Upsell orders · ' . ['tsa' => 'RTS vs Delivered per TSA', 'funnel' => 'Where orders end up', 'products' => 'Returns and cancellations per product', 'stuck' => 'Orders with no recent movement'][$tab])
+@section('subtitle', 'Upsell orders · ' . ['tsa' => 'RTS vs Delivered per TSA', 'funnel' => 'Where orders end up', 'products' => 'Returns and cancellations per product', 'heatmap' => 'Return rate by province', 'stuck' => 'Orders with no recent movement'][$tab])
 
 @section('content')
 @php
@@ -12,7 +12,7 @@
 
 <div class="border-b border-slate-200 dark:border-slate-700 mb-6">
     <nav class="flex gap-6 overflow-x-auto" aria-label="RTS / Delivered sections">
-        @foreach(['tsa' => 'Per TSA', 'funnel' => 'Funnel', 'products' => 'Per Product', 'stuck' => 'Stuck Orders'] as $tabKey => $tabLabel)
+        @foreach(['tsa' => 'Per TSA', 'funnel' => 'Funnel', 'products' => 'Per Product', 'heatmap' => 'Heatmap', 'stuck' => 'Stuck Orders'] as $tabKey => $tabLabel)
         <a href="{{ route('rts-report', $tabKey === 'tsa' ? [] : ['tab' => $tabKey]) }}" @if($tab === $tabKey) aria-current="page" @endif
            class="shrink-0 px-1 pb-3 text-sm font-semibold border-b-2 whitespace-nowrap transition-colors {{ $tab === $tabKey ? 'border-yellow-500 text-slate-800 dark:text-slate-100' : 'border-transparent text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300' }}">{{ $tabLabel }}</a>
         @endforeach
@@ -147,12 +147,12 @@
 @push('topbar-right')
 <div class="flex items-center gap-4 flex-wrap">
 
-@if($tab !== 'stuck' && $dateTo === now('Asia/Manila')->format('Y-m-d'))
+@if(!in_array($tab, ['stuck', 'heatmap'], true) && $dateTo === now('Asia/Manila')->format('Y-m-d'))
 @include('partials.live-indicator')
 @endif
 
-{{-- Stuck Orders ignores the date range, so it has no date controls. --}}
-@if($tab !== 'stuck')
+{{-- Stuck Orders and Heatmap use their own fixed period, so no date controls. --}}
+@if(!in_array($tab, ['stuck', 'heatmap'], true))
 @include('partials.date-picker', [
     'mode' => 'range', 'id' => 'drp',
     'dateFrom' => \Illuminate\Support\Carbon::parse($dateFrom), 'dateTo' => \Illuminate\Support\Carbon::parse($dateTo),

@@ -74,7 +74,7 @@ Route::middleware(['auth', 'active', 'last-seen', 'guest-modules', 'normal-pages
     Route::get('/tsa-performance/{team}/{tsaKey}/product-drilldown', [TsaPerformanceController::class, 'productSummaryDrilldown'])->name('tsa-performance.individual.product-drilldown');
     Route::get('/charts',          [ChartsController::class,         'index'])->name('charts');
     Route::get('/rts-report/drilldown', [RtsReportController::class, 'drilldown'])->name('rts-report.drilldown');
-    Route::get('/rts-report/{tab?}', [RtsReportController::class,     'index'])->whereIn('tab', ['funnel', 'products', 'stuck'])->name('rts-report');
+    Route::get('/rts-report/{tab?}', [RtsReportController::class,     'index'])->whereIn('tab', ['funnel', 'products', 'heatmap', 'stuck'])->name('rts-report');
     Route::get('/search',          [SearchController::class,         'search'])->name('search');
 
     // Direct messaging (explicit request, 2026-09-18: "is it possible that

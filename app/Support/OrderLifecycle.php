@@ -52,7 +52,7 @@ class OrderLifecycle
     }
 
     /** TSAs of every configured team — the roster the Per TSA tab shows. */
-    private static function tsaNames(): Collection
+    public static function tsaNames(): Collection
     {
         return TsaShift::whereIn('team', collect(Teams::config())->pluck('order_team')->all())
             ->pluck('display_name', 'tsa_key');
@@ -93,19 +93,22 @@ class OrderLifecycle
 
     /** Each order goes to ONE product (the first that matches), so rows add up
      *  to the total. @return Collection<int, int> order id => product id, 0 = no match */
-    private static function productIds(Collection $orders, Collection $products): Collection
+    public static function productIds(Collection $orders, Collection $products): Collection
     {
-        $map = collect();
+        $map = [];
+        $left = $orders;
         foreach ($products->where('is_hidden', false) as $product) {
-            foreach (ProductPerformance::matchingOrders($product, $orders, $products) as $o) {
-                $map[$o->id] ??= $product->id;
+            foreach (ProductPerformance::matchingOrders($product, $left, $products) as $o) {
+                $map[$o->id] = $product->id;
             }
+            // Matched orders are done: no need to test them against the rest.
+            $left = $left->reject(fn (Order $o) => isset($map[$o->id]));
         }
 
         return $orders->mapWithKeys(fn (Order $o) => [$o->id => $map[$o->id] ?? 0]);
     }
 
-    private static function products(): Collection
+    public static function products(): Collection
     {
         return Product::orderBy('sort_order')->get();
     }

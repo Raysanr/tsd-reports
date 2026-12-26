@@ -614,6 +614,7 @@ class SyncTodayOrders extends Command
                 // LinkSeparateParcelOrders. Same field/fallback SyncPancakeLeads
                 // already uses for the same purpose.
                 'customer_phone'          => $raw['bill_phone_number'] ?? ($raw['customer']['phone_numbers'][0] ?? null),
+                'province'                => \App\Support\OrderProvince::fromRaw($raw), // RTS Heatmap
                 'team'                    => $team,
                 'tsa_name'                => $tsaInfo['name'],
                 'disposition'             => $disposition,
@@ -730,7 +731,7 @@ class SyncTodayOrders extends Command
                 $chunk,
                 ['pancake_order_id'],
                 [
-                    'customer_phone',
+                    'customer_phone', 'province',
                     'team', 'tsa_name', 'disposition', 'product', 'base_product', 'bundle_description', 'pancake_product_ids', 'amount', 'raw_tags',
                     'is_upsell', 'is_cancelled_upsell', 'cancelled_upsell_amount',
                     'is_returned_upsell', 'returned_upsell_amount',

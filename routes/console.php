@@ -274,6 +274,14 @@ Schedule::command(\App\Console\Commands\SyncPartners::class)->everyTenMinutes()-
 // a customer YES/CONFIRM reply. Read-only, capped at 60 leads a run.
 Schedule::command(\App\Console\Commands\CheckUpsellConfirmations::class)->everyFiveMinutes()->withoutOverlapping(10);
 
+// RTS Heatmap (2026-12-26): fill in the province of orders synced before
+// orders.province existed, three days of orders a run, newest first. Once
+// nothing is left it is a single query.
+Schedule::command(\App\Console\Commands\BackfillOrderProvinces::class)->everyTenMinutes()->withoutOverlapping(10);
+
+// Work out the heatmap's numbers ahead of time so the page opens fast.
+Schedule::command('rts:refresh-heatmap')->everyThirtyMinutes()->withoutOverlapping(10);
+
 // Hard runtime cap (2026-10-17, Railway cost spike): every withoutOverlapping()
 // job above is killed 30s before its own overlap lock expires. The short locks
 // are deliberate (2026-08-18/21 — an interrupted run must self-heal in

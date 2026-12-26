@@ -14,6 +14,7 @@ class Order extends Model
     protected $fillable = [
         'pancake_order_id',
         'customer_phone',
+        'province',
         'team',
         'tsa_name',
         'disposition',

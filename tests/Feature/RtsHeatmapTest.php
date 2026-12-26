@@ -1,0 +1,131 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Order;
+use App\Models\Setting;
+use App\Models\TsaShift;
+use App\Models\User;
+use App\Support\ActualSplit;
+use App\Support\OrderProvince;
+use App\Support\ProvinceRts;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** RTS / Delivered → Heatmap: province capture, backfill and the map's numbers. */
+class RtsHeatmapTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actingAs(User::factory()->create());
+    }
+
+    private function order(string $id, int $status, float $amount, ?string $province, int $daysAfterStart = 8): Order
+    {
+        $at = ProvinceRts::firstDay()->addDays($daysAfterStart)->setTime(10, 0);
+
+        return Order::create([
+            'pancake_order_id' => $id, 'team' => 'SH Naturals', 'tsa_name' => TsaShift::where('team', 'SH Naturals')->first()->tsa_key,
+            'product' => 'CANPRO', 'is_upsell' => true, 'raw_tags' => ['CANPRO', 'UPSELL TSD - CANPRO'], 'status_code' => $status,
+            'amount' => $amount, 'province' => $province, 'pancake_created_at' => $at, 'pancake_inserted_at' => $at, 'synced_at' => now(),
+        ]);
+    }
+
+    public function test_province_is_read_from_the_shipping_address(): void
+    {
+        $read = fn (array $address) => OrderProvince::fromRaw(['shipping_address' => $address]);
+
+        $this->assertSame('Rizal', $read(['province_id' => '63_753', 'province_name' => 'Rizal']));
+        $this->assertSame('Rizal', $read(['province_id' => '63_993']));
+        $this->assertSame('Metro Manila', $read(['province_name' => 'Manila']));
+        $this->assertSame('Tawi-Tawi', $read(['province_name' => 'TAWI TAWI']));
+        $this->assertSame('', $read(['province_name' => 'Somewhere']));
+        $this->assertSame('', $read(['province_id' => null]));
+        $this->assertSame('', OrderProvince::fromRaw([]));
+    }
+
+    public function test_every_province_name_has_a_shape_on_the_map(): void
+    {
+        $shapes = collect(json_decode(file_get_contents(public_path('data/ph-provinces.json')), true)['provinces'])->pluck('n');
+
+        $this->assertEqualsCanonicalizing($shapes->all(), array_values(OrderProvince::BY_ID));
+    }
+
+    public function test_cells_match_the_other_tabs_numbers(): void
+    {
+        $this->order('ret', 5, 400, 'Cebu');
+        $this->order('del', 3, 600, 'Cebu');
+        $this->order('week-one', 16, 100, 'Cebu', 0);
+        $this->order('no-province', 3, 50, '');
+        $this->order('not-checked', 3, 70, null);
+        $this->order('moving', 2, 500, 'Cebu');
+        $this->order('canceled', 6, 900, 'Cebu');
+        $this->order('too-old', 3, 900, 'Cebu', -1);
+        $this->order('this-week', 3, 900, 'Cebu', 84);
+
+        $heat = $this->get(route('rts-report', ['tab' => 'heatmap']))->assertOk()->assertSee('Still filling in provinces')->viewData('heat');
+        $cells = collect($heat['cells']);
+        $cebu = $cells->where(0, 'Cebu');
+
+        $this->assertSame([1, 2], [$cebu->sum(3), $cebu->sum(4)]);
+        $this->assertEquals([400, 700], [$cebu->sum(5), $cebu->sum(6)]);
+        $this->assertSame([0, 1], $cebu->pluck(2)->sort()->values()->all());
+        $this->assertSame(1, $heat['unchecked']);
+        $this->assertSame(2, $cells->where(0, '')->sum(4));
+        $this->assertSame([1, 5], [$heat['open'][1], $heat['all'][1]]);
+
+        $split = ActualSplit::forTsaKeys(TsaShift::pluck('tsa_key'), $heat['from'], ProvinceRts::firstDay()->addDays(83)->toDateString());
+        $this->assertEqualsWithDelta($split['returns'], $cells->sum(5), 0.001);
+        $this->assertEqualsWithDelta($split['delivered'], $cells->sum(6), 0.001);
+    }
+
+    public function test_backfill_fills_only_unchecked_orders_and_never_loops(): void
+    {
+        Setting::set('pancake_api_key', 'test-key');
+        Setting::set('shop_id', '30037101');
+        $this->order('1', 3, 100, null);
+        $this->order('2', 3, 100, null);
+        $this->order('3', 3, 100, 'Laguna');
+        $this->order('gone', 3, 100, null);
+        Http::fake(['pos.pages.fm/api/v1/shops/*/orders*' => Http::response(['data' => [
+            ['id' => 1, 'shipping_address' => ['province_id' => '63_993']],
+            ['id' => 2, 'shipping_address' => ['province_name' => null]],
+            ['id' => 3, 'shipping_address' => ['province_id' => '63_753']],
+        ]])]);
+
+        $this->artisan('pancake:backfill-provinces')->assertSuccessful();
+        $this->assertSame(['1' => 'Rizal', '2' => '', '3' => 'Laguna', 'gone' => ''], Order::orderBy('id')->pluck('province', 'pancake_order_id')->all());
+
+        $this->artisan('pancake:backfill-provinces')->assertSuccessful();
+        Http::assertSentCount(1);
+    }
+
+    public function test_backfill_leaves_orders_unchecked_when_pancake_fails(): void
+    {
+        Setting::set('pancake_api_key', 'test-key');
+        Setting::set('shop_id', '30037101');
+        $this->order('1', 3, 100, null);
+        Http::fake(['*' => Http::response(['message' => 'api_key is invalid'], 403)]);
+
+        $this->artisan('pancake:backfill-provinces')->assertFailed();
+        $this->assertNull(Order::first()->province);
+    }
+
+    public function test_sync_saves_the_province(): void
+    {
+        Setting::set('pancake_api_key', 'test-key');
+        Setting::set('shop_id', '30037101');
+        $now = now('UTC')->format('Y-m-d\TH:i:s');
+        Http::fake(['pos.pages.fm/api/v1/shops/*/orders*' => Http::response(['data' => [[
+            'id' => 77, 'status' => 1, 'inserted_at' => $now, 'updated_at' => $now, 'tags' => [['name' => 'CANPRO']],
+            'items' => [], 'shipping_address' => ['province_id' => '63_753', 'province_name' => 'Rizal'],
+        ]]])]);
+
+        $this->artisan('pancake:sync-today');
+        $this->assertSame('Rizal', Order::where('pancake_order_id', '77')->value('province'));
+    }
+}
