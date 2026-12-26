@@ -128,4 +128,35 @@ class RtsHeatmapTest extends TestCase
         $this->artisan('pancake:sync-today');
         $this->assertSame('Rizal', Order::where('pancake_order_id', '77')->value('province'));
     }
+
+    public function test_backfill_skips_days_the_map_does_not_show(): void
+    {
+        Setting::set('pancake_api_key', 'test-key');
+        Setting::set('shop_id', '30037101');
+        $this->order('after-period', 3, 100, null, 84);
+        $this->order('last-day', 3, 100, null, 83);
+        Http::fake(['*' => Http::response(['data' => [['id' => 'last-day', 'shipping_address' => ['province_name' => 'Cebu']]]])]);
+
+        $this->artisan('pancake:backfill-provinces', ['--days' => 1])->assertSuccessful();
+
+        $this->assertSame('Cebu', Order::where('pancake_order_id', 'last-day')->value('province'));
+        $this->assertNull(Order::where('pancake_order_id', 'after-period')->value('province'));
+    }
+
+    public function test_numbers_are_due_sooner_while_provinces_are_being_filled_in(): void
+    {
+        $this->assertTrue(ProvinceRts::isStale());
+        $order = $this->order('1', 3, 100, null);
+        ProvinceRts::refresh();
+        $this->assertFalse(ProvinceRts::isStale());
+        $this->travel(11)->minutes();
+        $this->assertTrue(ProvinceRts::isStale());
+
+        $order->update(['province' => 'Cebu']);
+        ProvinceRts::refresh();
+        $this->travel(11)->minutes();
+        $this->assertFalse(ProvinceRts::isStale());
+        $this->travel(20)->minutes();
+        $this->assertTrue(ProvinceRts::isStale());
+    }
 }

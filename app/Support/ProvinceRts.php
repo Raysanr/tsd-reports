@@ -37,10 +37,18 @@ class ProvinceRts
      *  scheduler does it every 30 minutes and nobody waits for it on the page. */
     public static function refresh(): array
     {
-        $data = self::build();
+        $data = self::build() + ['built' => now()->timestamp];
         Cache::put(self::cacheKey(), $data, 7200);
 
         return $data;
+    }
+
+    /** Due for a refresh: every 30 minutes, or 10 while provinces are still being filled in. */
+    public static function isStale(): bool
+    {
+        $data = Cache::get(self::cacheKey());
+
+        return !isset($data['built']) || now()->timestamp - $data['built'] >= ($data['unchecked'] ? 600 : 1800);
     }
 
     /**

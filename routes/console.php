@@ -276,11 +276,13 @@ Schedule::command(\App\Console\Commands\CheckUpsellConfirmations::class)->everyF
 
 // RTS Heatmap (2026-12-26): fill in the province of orders synced before
 // orders.province existed, three days of orders a run, newest first. Once
-// nothing is left it is a single query.
-Schedule::command(\App\Console\Commands\BackfillOrderProvinces::class)->everyTenMinutes()->withoutOverlapping(10);
+// nothing is left it is a single query. Every 5 minutes, not 10: the scheduler
+// skips a slot whenever another job is still running.
+Schedule::command(\App\Console\Commands\BackfillOrderProvinces::class)->everyFiveMinutes()->withoutOverlapping(10);
 
-// Work out the heatmap's numbers ahead of time so the page opens fast.
-Schedule::command('rts:refresh-heatmap')->everyThirtyMinutes()->withoutOverlapping(10);
+// Work out the heatmap's numbers ahead of time so the page opens fast. Checked
+// every minute but only runs when they are due, so a skipped slot can't delay it.
+Schedule::command('rts:refresh-heatmap')->everyMinute()->when(fn () => \App\Support\ProvinceRts::isStale())->withoutOverlapping(10);
 
 // Hard runtime cap (2026-10-17, Railway cost spike): every withoutOverlapping()
 // job above is killed 30s before its own overlap lock expires. The short locks
