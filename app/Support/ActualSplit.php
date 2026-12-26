@@ -49,7 +49,7 @@ class ActualSplit
     }
 
     /** Which bucket one real-upsell order falls in, by its current Pancake status. */
-    private static function bucketOf(Order $order): string
+    public static function bucketOf(Order $order): string
     {
         foreach (self::bucketCodes() as $bucket => $codes) {
             if (in_array($order->status_code, $codes, true)) {

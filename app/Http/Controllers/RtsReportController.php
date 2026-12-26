@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\TsaShift;
+use App\Support\OrderLifecycle;
 use App\Support\Teams;
 use Illuminate\Support\Carbon;
 
@@ -12,7 +13,7 @@ class RtsReportController extends Controller
     /** Pancake status counted as Delivered: 3 = Received by the customer. */
     private const DELIVERED_STATUS = 3;
 
-    public function index()
+    public function index(string $tab = 'tsa')
     {
         $dateFrom = request('date_from', session('filters.rts_report.date_from', now()->format('Y-m-d')));
         $dateTo   = request('date_to',   session('filters.rts_report.date_to', $dateFrom));
@@ -22,6 +23,17 @@ class RtsReportController extends Controller
             'filters.rts_report.date_from' => $dateFrom,
             'filters.rts_report.date_to'   => $dateTo,
         ]);
+
+        // Funnel / Per Product / Stuck Orders tabs — only the open tab is computed.
+        if ($tab !== 'tsa') {
+            $orders = $tab === 'stuck' ? null : OrderLifecycle::orders($dateFrom, $dateTo);
+
+            return view('rts-report', compact('tab', 'dateFrom', 'dateTo') + match ($tab) {
+                'funnel'   => ['funnel' => OrderLifecycle::funnel($orders)],
+                'products' => ['productRows' => OrderLifecycle::productRows($orders), 'productTotal' => OrderLifecycle::row($orders)],
+                'stuck'    => ['stuckGroups' => OrderLifecycle::stuck()],
+            });
+        }
 
         $from = Carbon::parse($dateFrom)->startOfDay();
         $to   = Carbon::parse($dateTo)->endOfDay();
@@ -72,7 +84,7 @@ class RtsReportController extends Controller
         $grandShippedAmount  = $teamTables->sum('total_shipped_amount');
 
         return view('rts-report', compact(
-            'dateFrom', 'dateTo', 'teamTables', 'grandTotalRts', 'grandTotalDelivered', 'grandShippedQty', 'grandShippedAmount'
+            'tab', 'dateFrom', 'dateTo', 'teamTables', 'grandTotalRts', 'grandTotalDelivered', 'grandShippedQty', 'grandShippedAmount'
         ));
     }
 
@@ -83,7 +95,8 @@ class RtsReportController extends Controller
         abort_if(!$dateFrom, 422);
         $dateTo = $request->query('date_to', $dateFrom);
         TsaShift::showDeletedFrom($dateFrom, $dateTo); // same roster as index(), so removed TSAs' orders still list
-        $bucket = match ($request->query('column')) {
+        $column = (string) $request->query('column');
+        $bucket = match ($column) {
             'rts'     => 'returns',
             'shipped' => 'fulfilled',
             default   => 'delivered',
@@ -100,7 +113,18 @@ class RtsReportController extends Controller
 
         $orders = \App\Support\ActualSplit::ordersFor($shifts->pluck('tsa_key'), $dateFrom, $dateTo);
 
-        return \App\Support\ActualSplit::ordersInBucket($orders, $bucket)
+        // The Funnel / Per Product tabs prefix their columns with "life-".
+        if (str_starts_with($column, 'life-')) {
+            $matched = \App\Support\ActualSplit::realUpsells($orders);
+            if (ctype_digit((string) $request->query('product'))) {
+                $matched = OrderLifecycle::forProduct($matched, (int) $request->query('product'));
+            }
+            $matched = OrderLifecycle::inColumn($matched, substr($column, 5));
+        } else {
+            $matched = \App\Support\ActualSplit::ordersInBucket($orders, $bucket);
+        }
+
+        return $matched
             ->sortByDesc(fn ($o) => $o->pancake_inserted_at ?? $o->pancake_created_at)
             ->values()
             ->map(fn ($o) => [
