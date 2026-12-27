@@ -159,4 +159,19 @@ class RtsHeatmapTest extends TestCase
         $this->travel(20)->minutes();
         $this->assertTrue(ProvinceRts::isStale());
     }
+
+    /** The scheduler and the website run with different APP_NAMEs, so different cache prefixes. */
+    public function test_the_website_reads_what_the_scheduler_worked_out(): void
+    {
+        config(['cache.prefix' => 'scheduler-']);
+        $this->order('1', 3, 100, 'Cebu');
+        ProvinceRts::refresh();
+
+        config(['cache.prefix' => 'website-']);
+        app('cache')->forgetDriver('shared');
+        $this->order('2', 3, 100, 'Cebu');
+
+        $this->assertFalse(ProvinceRts::isStale());
+        $this->assertSame(1, collect(ProvinceRts::data()['cells'])->sum(4)); // the saved copy, not a new count
+    }
 }

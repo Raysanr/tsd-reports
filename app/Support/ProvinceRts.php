@@ -30,7 +30,7 @@ class ProvinceRts
     /** What the page reads. Normally already worked out by refresh(). */
     public static function data(): array
     {
-        return Cache::get(self::cacheKey()) ?? self::refresh();
+        return Cache::store('shared')->get(self::cacheKey()) ?? self::refresh();
     }
 
     /** Matching 12 weeks of orders to products takes several seconds, so the
@@ -38,7 +38,7 @@ class ProvinceRts
     public static function refresh(): array
     {
         $data = self::build() + ['built' => now()->timestamp];
-        Cache::put(self::cacheKey(), $data, 7200);
+        Cache::store('shared')->put(self::cacheKey(), $data, 7200);
 
         return $data;
     }
@@ -46,7 +46,7 @@ class ProvinceRts
     /** Due for a refresh: every 30 minutes, or 10 while provinces are still being filled in. */
     public static function isStale(): bool
     {
-        $data = Cache::get(self::cacheKey());
+        $data = Cache::store('shared')->get(self::cacheKey());
 
         return !isset($data['built']) || now()->timestamp - $data['built'] >= ($data['unchecked'] ? 600 : 1800);
     }

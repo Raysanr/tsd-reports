@@ -47,6 +47,16 @@ return [
             'lock_table' => env('DB_CACHE_LOCK_TABLE'),
         ],
 
+        // Same table under one fixed prefix, for numbers the scheduler works out
+        // and the website reads. The two services have different APP_NAMEs, so
+        // the default prefix keeps their entries apart (RTS Heatmap, 2026-12-26).
+        'shared' => [
+            'driver' => 'database',
+            'connection' => env('DB_CACHE_CONNECTION'),
+            'table' => env('DB_CACHE_TABLE', 'cache'),
+            'prefix' => 'tsd-shared-cache-',
+        ],
+
         'file' => [
             'driver' => 'file',
             'path' => storage_path('framework/cache/data'),
