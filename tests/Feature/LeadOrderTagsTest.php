@@ -68,6 +68,18 @@ class LeadOrderTagsTest extends TestCase
         $response->assertSee('#123456', false);
     }
 
+    public function test_the_leads_table_says_when_a_lead_is_high_rts(): void
+    {
+        $gemma = TsaShift::where('tsa_key', 'Gemma')->first();
+        $lead  = $this->leadFor($gemma);
+        $user  = User::create(['name' => 'Gemma User', 'email' => 'gemma@test.com', 'password' => bcrypt('x'), 'is_active' => true, 'role' => 'tsa', 'tsa_id' => $gemma->id]);
+        Http::fake();
+
+        $this->actingAs($user)->get(route('calls.leads.index'))->assertOk()->assertDontSee('High RTS</span>', false);
+        $lead->update(['high_rts' => true]);
+        $this->actingAs($user)->get(route('calls.leads.index'))->assertOk()->assertSee('High RTS</span>', false);
+    }
+
     public function test_removing_a_tag_writes_it_back_to_the_real_order_and_the_local_cache(): void
     {
         $gemma = TsaShift::where('tsa_key', 'Gemma')->first();

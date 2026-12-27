@@ -97,21 +97,27 @@ class SyncPancakeLeadsTest extends TestCase
             $base(9103, ['customer' => ['tags' => [['name' => 'HIGH RTS'], ['name' => 'FLAGGED']]]]),
             $base(9104, ['customer' => ['tags' => ['HIGH RTS']]]),
             $base(9106, ['customer' => ['conversation_tags' => ['ALDEN', 'HIGH RTS']]]),
+            // a chat tag counts only with a real return behind it (#1410305, 2026-12-27)
+            $base(9107, ['customer' => ['conversation_tags' => ['HIGH RTS'], 'returned_order_count' => 1]]),
+            $base(9108, ['customer' => ['conversation_tags' => ['HIGH RTS'], 'returned_order_count' => 0]]),
+            $base(9109, ['note' => 'HIGH RTS', 'customer' => ['returned_order_count' => 0]]),
             $base(9105, ['note' => 'Please call after 3pm']),
         ]);
 
         Artisan::call('pancake:sync-leads');
 
-        foreach (['9101', '9102', '9103', '9104', '9106'] as $id) {
+        foreach (['9101', '9102', '9103', '9104', '9106', '9107', '9109'] as $id) {
             $lead = Lead::where('pancake_order_id', $id)->first();
             $this->assertTrue($lead->high_rts, $id);
             $this->assertSame('unassigned', $lead->status, $id);
             $this->assertNull($lead->tsa_id, $id);
             $this->assertTrue(\App\Models\LeadActivity::where('lead_id', $lead->id)->where('type', 'high_rts_held')->exists());
         }
-        $normal = Lead::where('pancake_order_id', '9105')->first();
-        $this->assertFalse($normal->high_rts);
-        $this->assertSame('assigned', $normal->status);
+        foreach (['9105', '9108'] as $id) {
+            $normal = Lead::where('pancake_order_id', $id)->first();
+            $this->assertFalse($normal->high_rts, $id);
+            $this->assertSame('assigned', $normal->status, $id);
+        }
 
         // a later sync's catch-up still doesn't hand them out
         \App\Models\RoundRobinState::query()->update(['roster_available_since' => now()->subHour()]);

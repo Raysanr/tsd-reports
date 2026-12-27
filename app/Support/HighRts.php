@@ -11,7 +11,10 @@ use App\Models\Order;
  * marks these customers with an internal order note "HIGH RTS" (sometimes
  * "JHUN - HIGH RTS") and/or a "HIGH RTS" customer tag. Also a HIGH RTS
  * Pancake (Messenger) tag, customer.conversation_tags on the order — the
- * "Pancake tags:" row of the POS Customer card (2026-12-09).
+ * "Pancake tags:" row of the POS Customer card (2026-12-09) — but only if
+ * the customer has a returned order: those chat tags pile up for months
+ * (60-70 on one repeat buyer, #1410305), so on their own they held good
+ * customers back (2026-12-27).
  */
 class HighRts
 {
@@ -24,7 +27,11 @@ class HighRts
         if (self::mentions($raw['note'] ?? null)) {
             return true;
         }
-        foreach (array_merge((array) ($raw['customer']['tags'] ?? []), (array) ($raw['customer']['conversation_tags'] ?? []), (array) ($raw['tags'] ?? [])) as $tag) {
+        // No count from Pancake = can't tell, so the chat tag still holds the lead.
+        $returned = $raw['customer']['returned_order_count'] ?? null;
+        $chatTags = $returned !== null && (int) $returned === 0 ? [] : (array) ($raw['customer']['conversation_tags'] ?? []);
+
+        foreach (array_merge((array) ($raw['customer']['tags'] ?? []), $chatTags, (array) ($raw['tags'] ?? [])) as $tag) {
             if (self::mentions(is_array($tag) ? ($tag['name'] ?? $tag['text'] ?? null) : $tag)) {
                 return true;
             }

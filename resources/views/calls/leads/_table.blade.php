@@ -123,6 +123,9 @@
                          still work — see openLeadModalFromLink() in calls.js. --}}
                     <a href="{{ route('calls.leads.show', $lead) }}" onclick="return openLeadModalFromLink(event, {{ $lead->id }})"
                        class="hover:text-primary hover:underline">{{ $lead->customer_name ?: '—' }}</a>
+                    @if($lead->high_rts)
+                    <span class="ml-1.5 inline-block rounded-md bg-rose-600 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase text-white whitespace-nowrap" title="Not auto-assigned — HIGH RTS customer. Assign by hand if needed.">High RTS</span>
+                    @endif
                     {{-- "Currently calling" indicator (explicit request,
                          2026-09-18) — Callbacks is shared across every TSA
                          with no signal otherwise for whether someone else
