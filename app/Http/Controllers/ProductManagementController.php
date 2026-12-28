@@ -67,7 +67,10 @@ class ProductManagementController extends Controller
             ])->filter()->all();
         }
 
-        return compact('products', 'teamsConfig', 'unassigned', 'trashedProducts', 'linkedPosNames');
+        // Selling 10+ a day in Pancake but not on this page yet (2026-12-28).
+        $unlistedProducts = \App\Support\UnlistedProducts::list();
+
+        return compact('products', 'teamsConfig', 'unassigned', 'trashedProducts', 'linkedPosNames', 'unlistedProducts');
     }
 
     /** Which named route store()/update()/etc. above send the browser back

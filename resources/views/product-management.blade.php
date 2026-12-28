@@ -22,6 +22,30 @@
         </button>
     </div>
 
+    {{-- Selling in Pancake but not set up here (2026-12-28) — see UnlistedProducts. --}}
+    @if($unlistedProducts->isNotEmpty())
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-red-200 dark:border-red-900 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700">
+            <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Not set up yet ({{ $unlistedProducts->count() }})</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Reached {{ \App\Support\UnlistedProducts::MIN_ORDERS_A_DAY }}+ orders in a day in the last {{ \App\Support\UnlistedProducts::DAYS }} days. Their leads stay Unassigned until you add the product and tick it for a TSA.</p>
+        </div>
+        <div class="divide-y divide-slate-100 dark:divide-slate-700">
+            @foreach($unlistedProducts as $new)
+            <div class="px-6 py-3 flex items-center gap-4">
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-mono font-semibold text-slate-700 dark:text-slate-200">{{ $new['name'] }}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">{{ $new['today'] }} today · most in a day: {{ $new['best'] }} ({{ \Illuminate\Support\Carbon::parse($new['best_date'])->format('M j') }}) · {{ $new['total'] }} in {{ \App\Support\UnlistedProducts::DAYS }} days</p>
+                </div>
+                <button type="button"
+                    class="addUnlistedBtn px-3 py-1.5 text-xs font-semibold text-yellow-700 dark:text-yellow-400 border border-yellow-200 dark:border-yellow-900 rounded-lg hover:bg-yellow-50 dark:hover:bg-yellow-950/40 transition-colors cursor-pointer shrink-0"
+                    aria-label="Add {{ $new['name'] }}"
+                    data-name="{{ $new['name'] }}" data-pos-id="{{ $new['pos_id'] }}">Add</button>
+            </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
     {{-- One flat list, no team grouping (explicit request, 2026-09-06) —
          every TSA now handles every product, so a Team Closing/Team Opening
          split here no longer reflects who actually works a product. Each
@@ -381,6 +405,16 @@
     });
 
     document.getElementById('addProductBtn').addEventListener('click', () => { resetForm(); openModal(); });
+    // Unlisted products: same Add form, name and POS link filled in.
+    document.querySelectorAll('.addUnlistedBtn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            resetForm();
+            nameInput.value = btn.dataset.name;
+            if (btn.dataset.posId) linkedProducts = [{ id: btn.dataset.posId, name: btn.dataset.name }];
+            renderLinkedChips();
+            openModal();
+        });
+    });
     document.getElementById('cancelProductModal').addEventListener('click', closeModal);
     modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
