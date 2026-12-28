@@ -247,6 +247,35 @@ class TsaDailyTargetTest extends TestCase
         $this->assertTrue(collect($json['team_hits'])->firstWhere('name', $mate->display_name ?: $mate->tsa_key)['first']);
     }
 
+    /** Admin bubble (2026-12-28): live status per TSA, and who came in today. */
+    public function test_team_bubble_shows_live_status_and_who_came_in_today(): void
+    {
+        $this->travelTo(today()->setTime(14, 0));
+        $this->seedProjection();
+        TsaShift::query()->update(['status' => TsaShift::STATUS_LOGOUT, 'status_changed_at' => now()->subDay()]);
+        [$lunch, $left, $sold, $absent] = TsaShift::where('active', true)->with('restDays')->orderBy('sort_order')->get()
+            ->reject(fn (TsaShift $t) => $t->isOffOn(today()) || TsaDailyTarget::for($t) === null)->take(4)->values()->all();
+        \App\Models\TsaStatusLog::create(['tsa_id' => $absent->id, 'status' => TsaShift::STATUS_CALLING, 'created_at' => now()->subDay()]);
+        $left->applyStatusChange(TsaShift::STATUS_READY_TO_CALL);
+        $left->applyStatusChange(TsaShift::STATUS_LOGOUT);
+        $this->upsellOrder($sold, 'o-sold', 500);
+
+        $this->actingAs($this->admin());
+        $rows = fn () => collect($this->getJson(route('calls.tsa-status.team-target'))->assertOk()->json('target.rows'))->keyBy('id');
+        $before = $rows();
+        $this->assertFalse($before[$absent->id]['in_today']);
+        $this->assertTrue($before[$sold->id]['in_today']);
+        $this->assertTrue($before[$left->id]['in_today']);
+        $this->assertSame('Logged out', $before[$left->id]['status']['label']);
+        $this->assertFalse($before[$left->id]['status']['on']);
+
+        // The figures are cached for 30 s; the status isn't.
+        $lunch->applyStatusChange(TsaShift::STATUS_LUNCH);
+        $after = $rows()[$lunch->id];
+        $this->assertSame(['key' => 'lunch', 'label' => 'Lunch', 'since' => now()->toIso8601String(), 'on' => true], $after['status']);
+        $this->assertTrue($after['in_today']);
+    }
+
     /** Slow-stretch nudge (2026-12-03): her latest sale today, upsell or order. */
     public function test_last_sale_is_her_newest_upsell_or_order_today(): void
     {

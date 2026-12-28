@@ -218,7 +218,7 @@ class TsaStatusController extends Controller
         }
 
         return response()->json([
-            'target'       => \App\Support\TsaDailyTarget::cachedTeamTotal(),
+            'target'       => \App\Support\TsaDailyTarget::withStatus(\App\Support\TsaDailyTarget::cachedTeamTotal()),
             // Today's reward picks, for the admin bubble's "🎁 X picked Y" alerts (2026-12-02).
             'reward_picks' => \App\Support\TargetRewards::picksToday(),
             // Admin cheers (2026-12-03): minutes until each TSA can be cheered again by this admin.

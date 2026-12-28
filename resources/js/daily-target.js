@@ -76,7 +76,7 @@ html.dark #dt[data-hit] .dt-chip{color:#34d399}
 .dt-legend div{font-size:12.5px;color:var(--dt-muted);line-height:1.3}
 .dt-legend b{display:block;font-size:16px;font-weight:650;color:var(--dt-fg);letter-spacing:-.01em}
 .dt-legend em{font-style:normal;display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:1px}
-.dt-team{margin-top:12px;padding-top:10px;border-top:1px solid var(--dt-line);display:grid;gap:6px;max-height:180px;overflow:auto}
+.dt-team{margin-top:12px;padding-top:10px;border-top:1px solid var(--dt-line);display:grid;gap:6px;max-height:min(280px,38vh);overflow:auto}
 .dt-team[hidden],.dt-warn[hidden]{display:none}
 .dt-rw{margin-top:12px;padding-top:12px;border-top:1px solid var(--dt-line)}
 .dt-rw-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;color:var(--dt-fg)}
@@ -203,6 +203,11 @@ html.dark .dt-pace p[data-tone=ahead]{color:#34d399}html.dark .dt-pace p[data-to
 #dt-streak{position:absolute;top:-4px;left:-6px;padding:2px 6px;border-radius:99px;font-size:11px;font-weight:800;line-height:1.3;
     color:#fff;background:linear-gradient(135deg,#ef4444,#f97316);box-shadow:0 0 0 2px var(--dt-bg),0 4px 10px -3px rgba(239,68,68,.6);display:none}
 #dt[data-streak] #dt-streak{display:block}
+/* What each TSA is doing now (2026-12-28) */
+.dt-team small{display:flex;align-items:center;gap:5px;margin-top:1px;font-size:11.5px;color:var(--dt-muted);font-variant-numeric:tabular-nums}
+.dt-team small i{flex:none;width:7px;height:7px;border-radius:50%}
+.dt-team div[data-off]>span{opacity:.6}
+.dt-team .dt-absent{margin:4px 0 0;font-size:11.5px;line-height:1.4;color:var(--dt-muted)}
 .dt-team div[data-first] span:first-child::before{content:'👑 '}
 /* Admin cheers (2026-12-03) */
 .dt-team div{align-items:center}
@@ -480,7 +485,7 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
         else if (top + h > window.innerHeight - 8) shift = window.innerHeight - 8 - (top + h);
         el.style.setProperty('--dt-shift', `${shift}px`);
     }
-    function open() { fitCard(); el.dataset.open = ''; btn.setAttribute('aria-expanded', 'true'); tickUpdated(); }
+    function open() { fitCard(); el.dataset.open = ''; btn.setAttribute('aria-expanded', 'true'); tickUpdated(); if (TEAM) refresh(); }
     function close() { delete el.dataset.open; btn.setAttribute('aria-expanded', 'false'); }
     btn.addEventListener('click', () => {
         if (btn.dataset.justDragged) return;
@@ -547,10 +552,30 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
         return checkMilestones(t);
     }
 
+    // Same dot colours as Monitor TSA (calls/monitor/_content.blade.php).
+    const STATUS_DOTS = {
+        login: '#10b981', ready_to_call: '#10b981', calling: '#ef4444', wrap_up: '#f97316', call_backs: '#14b8a6',
+        break: '#facc15', lunch: '#92400e', coaching: '#3b82f6', dna_huddle: '#a855f7', huddle: '#38bdf8',
+        others: '#64748b', logout: '#94a3b8', locked: '#b91c1c',
+    };
+
+    // "4m" / "1h 20m" in the current status.
+    function statusFor(since) {
+        const min = since ? Math.floor((Date.now() - new Date(since).getTime()) / 60000) : NaN;
+        if (!(min >= 1)) return '';
+        return ` · ${min < 60 ? `${min}m` : `${Math.floor(min / 60)}h ${min % 60}m`}`;
+    }
+
     function renderTeam(t) {
         const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-        const rows = t.rows || [];
-        $('dt-team').hidden = !rows.length;
+        const all = t.rows || [];
+        // TSD: only TSAs who came in today, whoever is on now first
+        // (2026-12-28). The rest are named below the list, since their
+        // targets still count. Partners have no status: everyone listed.
+        const rows = all.filter((r) => !r.status || r.in_today)
+            .sort((a, b) => (b.status?.on ?? 1) - (a.status?.on ?? 1));
+        const absent = all.filter((r) => r.status && !r.in_today).map((r) => esc(r.name));
+        $('dt-team').hidden = !all.length;
         // Partners: rows come grouped by partner, each group under a small heading.
         let lastGroup = null;
         $('dt-team').innerHTML = rows.map((r) => {
@@ -562,12 +587,15 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
                 ? `<button type="button" class="dt-cheer" data-cheer-id="${r.id}" data-cheer-name="${esc(r.name)}"${needs ? ' data-needs' : ''}${wait ? ' disabled' : ''}`
                   + ` title="${wait ? `Cheered. Next cheer in ${wait} min` : needs ? `${esc(r.name)} is close. Send a cheer!` : `Cheer ${esc(r.name)}`}" aria-label="Cheer ${esc(r.name)}">📣</button>`
                 : '';
-            return head + `<div${r.hit ? ' data-hit' : ''}${r.first ? ' data-first' : ''}><span>${esc(r.name)}</span><span>${peso(r.achieved)} / ${peso(r.target)}</span>${cheer}</div>`;
-        }).join('');
+            const st = r.status
+                ? `<small><i style="background:${STATUS_DOTS[r.status.key] || '#94a3b8'}"></i>${esc(r.status.label)}${statusFor(r.status.since)}</small>`
+                : '';
+            return head + `<div data-name="${esc(r.name)}"${r.hit ? ' data-hit' : ''}${r.first ? ' data-first' : ''}${r.status && !r.status.on ? ' data-off' : ''}><span>${esc(r.name)}${st}</span><span>${peso(r.achieved)} / ${peso(r.target)}</span>${cheer}</div>`;
+        }).join('') + (absent.length ? `<p class="dt-absent">Not logged in today: ${absent.join(', ')}. Target still counted.</p>` : '');
         // Shout-out for each TSA who hit since this admin last looked (2026-12-02).
-        const fresh = announceHits(rows.filter((r) => r.hit));
+        const fresh = announceHits(all.filter((r) => r.hit));
         fresh.forEach((name) => {
-            [...$('dt-team').children].find((d) => d.firstChild?.textContent === name)?.setAttribute('data-new', '');
+            [...$('dt-team').children].find((d) => d.dataset.name === name)?.setAttribute('data-new', '');
         });
         if (cheerFor) markActiveCheer();
         const missing = t.no_target || [];
@@ -1154,6 +1182,8 @@ html.dark .dt-ch-card{color:#f1f5f9;background-image:linear-gradient(#0f172a,#0f
     const start = () => refresh();
     'requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 2000 }) : setTimeout(start, 300);
     setInterval(() => { if (!document.hidden) refresh(); tickUpdated(); if (state) { renderPace(); slowNudge(); } }, 60000);
+    // Statuses change by the minute: keep them current while an admin looks.
+    if (TEAM) setInterval(() => { if (!document.hidden && 'open' in el.dataset) refresh(); }, 15000);
     // Back from another tab/app: play anything missed, then catch up.
     let backTimer = 0;
     function onBack() {

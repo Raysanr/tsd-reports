@@ -65,6 +65,41 @@ class TsaDailyTarget
         return isset($value['none']) ? null : $value;
     }
 
+    /** Adds each TSA's status right now, and whether they came in today, to a
+     *  team total (2026-12-28). Not cached with it: a status is only useful
+     *  live. TSD only — partner TSAs don't use Call Tracker statuses here. */
+    public static function withStatus(?array $total): ?array
+    {
+        if (empty($total['rows'])) {
+            return $total;
+        }
+        $ids    = array_column($total['rows'], 'id');
+        $shifts = TsaShift::whereIn('id', $ids)->get(['id', 'status', 'status_changed_at'])->keyBy('id');
+        $away   = [TsaShift::STATUS_LOGOUT, TsaShift::STATUS_LOCKED];
+        $cameIn = TsaStatusLog::whereIn('tsa_id', $ids)->whereNotIn('status', $away)
+            ->whereBetween('created_at', [today(), today()->endOfDay()])->distinct()->pluck('tsa_id')->flip();
+
+        foreach ($total['rows'] as &$row) {
+            $tsa    = $shifts->get($row['id']);
+            $status = $tsa?->status ?? TsaShift::STATUS_LOGOUT;
+            $on     = ! in_array($status, $away, true);
+            $row['status'] = [
+                'key'   => $status,
+                'label' => match ($status) {
+                    TsaShift::STATUS_LOGOUT => 'Logged out',
+                    TsaShift::STATUS_LOCKED => 'Locked',
+                    default => TsaShift::STATUSES[$status]['label'] ?? ucfirst(str_replace('_', ' ', $status)),
+                },
+                'since' => $tsa?->status_changed_at?->toIso8601String(),
+                'on'    => $on,
+            ];
+            // A sale counts too, so nobody with a figure is ever hidden.
+            $row['in_today'] = $on || $cameIn->has($row['id']) || $row['achieved'] > 0;
+        }
+
+        return $total;
+    }
+
     public static function teamTotal(?Carbon $date = null): ?array
     {
         $date ??= today();
