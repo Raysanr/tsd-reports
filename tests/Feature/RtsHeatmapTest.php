@@ -57,6 +57,7 @@ class RtsHeatmapTest extends TestCase
 
     public function test_cells_match_the_other_tabs_numbers(): void
     {
+        $before = (int) ProvinceRts::dataFrom()->diffInDays(ProvinceRts::firstDay());
         $this->order('ret', 5, 400, 'Cebu');
         $this->order('del', 3, 600, 'Cebu');
         $this->order('week-one', 16, 100, 'Cebu', 0);
@@ -64,23 +65,36 @@ class RtsHeatmapTest extends TestCase
         $this->order('not-checked', 3, 70, null);
         $this->order('moving', 2, 500, 'Cebu');
         $this->order('canceled', 6, 900, 'Cebu');
-        $this->order('too-old', 3, 900, 'Cebu', -1);
-        $this->order('this-week', 3, 900, 'Cebu', 84);
+        $this->order('today', 3, 900, 'Cebu', (int) ProvinceRts::firstDay()->diffInDays(today()));
+        $this->order('too-old', 3, 900, 'Cebu', -1 - $before);
 
         $heat = $this->get(route('rts-report', ['tab' => 'heatmap']))->assertOk()->assertSee('Still filling in provinces')->viewData('heat');
         $cells = collect($heat['cells']);
         $cebu = $cells->where(0, 'Cebu');
 
-        $this->assertSame([1, 2], [$cebu->sum(3), $cebu->sum(4)]);
-        $this->assertEquals([400, 700], [$cebu->sum(5), $cebu->sum(6)]);
-        $this->assertSame([0, 1], $cebu->pluck(2)->sort()->values()->all());
+        $this->assertSame([1, 3], [$cebu->sum(3), $cebu->sum(4)]);
+        $this->assertEquals([400, 1600], [$cebu->sum(5), $cebu->sum(6)]);
+        $this->assertSame([$before, $before + 8, $heat['days'] - 1], $cebu->pluck(2)->unique()->sort()->values()->all());
+        $this->assertSame([$before, 12], [$heat['first'], $heat['weeks']]);
         $this->assertSame(1, $heat['unchecked']);
         $this->assertSame(2, $cells->where(0, '')->sum(4));
-        $this->assertSame([1, 5], [$heat['open'][1], $heat['all'][1]]);
+        $this->assertSame([1, 5], [$heat['open'][$before + 8], $heat['all'][$before + 8]]);
 
-        $split = ActualSplit::forTsaKeys(TsaShift::pluck('tsa_key'), $heat['from'], ProvinceRts::firstDay()->addDays(83)->toDateString());
+        $split = ActualSplit::forTsaKeys(TsaShift::pluck('tsa_key'), $heat['from'], today()->toDateString());
         $this->assertEqualsWithDelta($split['returns'], $cells->sum(5), 0.001);
         $this->assertEqualsWithDelta($split['delivered'], $cells->sum(6), 0.001);
+    }
+
+    public function test_the_date_picker_keeps_its_own_dates(): void
+    {
+        $url = fn (array $query) => route('rts-report', ['tab' => 'heatmap'] + $query);
+
+        $this->assertNull($this->get($url([]))->assertOk()->assertSee('drpTrigger', false)->viewData('heat')['pick']);
+        $this->assertSame(['2026-12-01', '2026-12-15'], $this->get($url(['date_from' => '2026-12-15', 'date_to' => '2026-12-01']))->assertOk()->viewData('heat')['pick']);
+        $this->assertNull($this->get($url(['date_from' => 'x', 'date_to' => '2026-12-15']))->viewData('heat')['pick'] ?? null);
+
+        // the other tabs still open on their own dates
+        $this->get($url(['date_from' => '2026-12-01', 'date_to' => '2026-12-15']))->assertSessionMissing('filters.rts_report.date_from');
     }
 
     public function test_backfill_fills_only_unchecked_orders_and_never_loops(): void
@@ -133,14 +147,15 @@ class RtsHeatmapTest extends TestCase
     {
         Setting::set('pancake_api_key', 'test-key');
         Setting::set('shop_id', '30037101');
-        $this->order('after-period', 3, 100, null, 84);
-        $this->order('last-day', 3, 100, null, 83);
+        $first = ProvinceRts::firstDay();
+        $this->order('too-old', 3, 100, null, -1 - (int) ProvinceRts::dataFrom()->diffInDays($first));
+        $this->order('last-day', 3, 100, null, (int) $first->diffInDays(today()));
         Http::fake(['*' => Http::response(['data' => [['id' => 'last-day', 'shipping_address' => ['province_name' => 'Cebu']]]])]);
 
-        $this->artisan('pancake:backfill-provinces', ['--days' => 1])->assertSuccessful();
+        $this->artisan('pancake:backfill-provinces', ['--days' => 5])->assertSuccessful();
 
         $this->assertSame('Cebu', Order::where('pancake_order_id', 'last-day')->value('province'));
-        $this->assertNull(Order::where('pancake_order_id', 'after-period')->value('province'));
+        $this->assertNull(Order::where('pancake_order_id', 'too-old')->value('province'));
     }
 
     public function test_numbers_are_due_sooner_while_provinces_are_being_filled_in(): void

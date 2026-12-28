@@ -40,7 +40,7 @@
                 <p class="rh-mute" id="rhNote"></p>
                 <dl><div><dt>Finished orders</dt><dd id="rhOrders"></dd></div><div><dt>Returned</dt><dd id="rhReturned"></dd></div><div><dt>Upsell returned</dt><dd id="rhPeso"></dd></div></dl>
                 <div class="rh-trend" id="rhTrend" role="img"></div>
-                <p class="rh-mute">RTS % for each four-week step</p>
+                <p class="rh-mute">RTS % for the four weeks starting on each date</p>
             </section>
             <section class="rh-card"><h2>Highest return rate</h2><p class="rh-mute" id="rhEmpty">Not enough finished orders with a province yet.</p><div id="rhList"></div></section>
         </div>
@@ -70,14 +70,14 @@
 #rhMap path{stroke:var(--card);stroke-width:.8;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .7s,opacity .3s}#rhMap path:hover{stroke:var(--ink);stroke-width:1.5}#rhMap path.on{stroke:var(--ink);stroke-width:2.5}
 #rtsHeat .rh-key{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;margin-top:12px}#rtsHeat .rh-key span{font-size:12px;color:var(--mute);border-top:9px solid var(--c);padding-top:4px}
 #rtsHeat .rh-big{font-size:46px;font-weight:700;line-height:1.05}#rtsHeat dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}#rtsHeat dt{font-size:12px;color:var(--mute)}#rtsHeat dd{font-weight:600;font-size:16px}
-#rtsHeat .rh-trend{display:flex;gap:4px;align-items:flex-end;height:60px;margin:16px 0 4px}#rtsHeat .rh-trend i{flex:1;background:var(--line);border-radius:3px 3px 0 0;transition:height .3s}#rtsHeat .rh-trend i.on{background:var(--color-yellow-500)}
+#rtsHeat .rh-trend{display:flex;gap:4px;align-items:flex-end;margin:16px 0 6px}#rtsHeat .rh-trend div{flex:1;min-width:0;text-align:center;font-size:11px;line-height:1.5;white-space:nowrap;color:var(--mute)}#rtsHeat .rh-trend b{color:var(--ink);font-weight:600}#rtsHeat .rh-trend i{display:block;background:var(--line);border-radius:3px 3px 0 0;transition:height .3s}#rtsHeat .rh-trend .on i{background:var(--color-yellow-500)}
 #rhList{position:relative;height:440px;overflow:hidden}
 #rhList button{position:absolute;inset:0 0 auto;display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3.8em;gap:10px;align-items:center;height:44px;padding:0 6px;text-align:left;border-radius:8px;transition:transform .7s,opacity .4s,visibility .4s}
 #rhList button:hover,#rhList button.on{background:color-mix(in srgb,var(--line) 45%,transparent)}#rhList button.out{opacity:0;visibility:hidden}#rhList i{height:12px;border-radius:0 4px 4px 0;transition:width .7s,background .7s}#rhList b{text-align:right}
 #rtsHeat table{width:100%;font-size:13px;font-variant-numeric:tabular-nums}#rtsHeat th,#rtsHeat td{padding:7px;border-bottom:1px solid var(--line);text-align:right}#rtsHeat th:first-child,#rtsHeat td:first-child{text-align:left}
 #rhTip{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--card);padding:6px 10px;border-radius:8px;font-size:13px;white-space:pre-line}
 @media(max-width:900px){#rtsHeat .rh-grid{grid-template-columns:minmax(0,1fr)}#rhMap{height:auto;min-height:0;aspect-ratio:.68}}
-@media(max-width:560px){#rhStep{grid-column:1/-1}}
+@media(max-width:560px){#rhStep{grid-column:1/-1}#rtsHeat .rh-trend div:nth-child(even) span{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){#rtsHeat *{transition:none!important}}
 </style>
 @endpush
@@ -89,7 +89,7 @@
     const VIEW = {'': '0 0 600 1005', Luzon: '0 15 470 805', Visayas: '262 505 285 242', Mindanao: '90 640 500 370'};
     const pc = v => v.toFixed(1) + '%', num = v => Math.round(v).toLocaleString('en-US'), peso = v => '₱' + num(v);
     const band = v => [10, 15, 20, 25, 30].filter(b => v >= b).length;
-    let shapes = null, timer = null, state = {island: '', product: '', sel: null, step: null, whole: false};
+    let shapes = null, timer = null, state = {island: '', product: '', sel: null, step: null, whole: false, pick: null};
 
     async function boot() {
         const src = $('rtsHeatData');
@@ -103,7 +103,9 @@
     function start(H) {
         const last = H.weeks - SPAN, s = state;
         s.step ??= last;
-        // cells: [province, product, week, returned qty, delivered qty, returned ₱, delivered ₱]
+        // The date picker's range comes from the URL; a new one takes over from the slider.
+        if (JSON.stringify(H.pick) !== JSON.stringify(s.pick)) { s.pick = H.pick; if (s.pick) s.whole = false; }
+        // cells: [province, product, day, returned qty, delivered qty, returned ₱, delivered ₱]
         const byProvince = new Map();
         for (const c of H.cells) (byProvince.get(c[0]) ?? byProvince.set(c[0], []).get(c[0])).push(c);
         const total = (cells, a, b) => {
@@ -116,6 +118,8 @@
         const calc = (a, b) => shapes.map((p, i) => { const t = total(byProvince.get(p.n), a, b); return {...t, i, n: p.n, g: p.g, o: t.r + t.d, rate: rate(t), low: t.r + t.d < LOW}; });
         const [y, m, d] = H.from.split('-').map(Number);
         const day = n => new Date(y, m - 1, d + n).toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
+        const dayNo = iso => { const [Y, M, D] = iso.split('-').map(Number); return Math.min(H.days - 1, Math.max(0, Math.round((Date.UTC(Y, M - 1, D) - Date.UTC(y, m - 1, d)) / 864e5))); };
+        const step = k => [H.first + k * 7, H.first + (k + SPAN) * 7];
         const color = x => x.low ? 'var(--low)' : `var(--b${band(x.rate)})`;
 
         $('rhMap').innerHTML = shapes.map((p, i) => `<path d="${p.d}" data-i="${i}" fill-rule="evenodd"/>`).join('');
@@ -142,7 +146,7 @@
         }
 
         function draw() {
-            const [a, b] = s.whole ? [0, H.weeks] : [s.step, s.step + SPAN];
+            const [a, b] = s.pick ? [dayNo(s.pick[0]), dayNo(s.pick[1]) + 1] : s.whole ? [H.first, H.first + H.weeks * 7] : step(s.step);
             S = calc(a, b);
             const inside = S.filter(x => !s.island || x.g === s.island), x = s.sel === null ? null : S[s.sel];
             const top = inside.filter(p => !p.low).sort((p, q) => q.rate - p.rate || p.i - q.i).slice(0, SHOW);
@@ -156,7 +160,7 @@
             });
             $('rhEmpty').hidden = top.length > 0; $('rhList').hidden = !top.length;
 
-            $('rhWhen').textContent = `${day(a * 7)} to ${day(b * 7 - 1)}`;
+            $('rhWhen').textContent = b - a === 1 ? day(a) : `${day(a)} to ${day(b - 1)}`;
             const all = H.all.slice(a, b).reduce((p, q) => p + q, 0), open = H.open.slice(a, b).reduce((p, q) => p + q, 0);
             $('rhOpen').textContent = all ? `${pc(open / all * 100)} of upsell orders from these dates are not finished yet, so rates can still change.` : 'No upsell orders on these dates.';
             const none = total(byProvince.get(''), a, b), known = add(S), missing = none.r + none.d, finished = missing + known.r + known.d;
@@ -165,24 +169,26 @@
             $('rhName').textContent = x ? x.n : s.island || 'All provinces';
             $('rhNote').textContent = x ? (x.low ? 'Too few finished orders to judge this rate' : `All provinces on these dates: ${pc(rate(known))}`) : 'Click a province on the map for its numbers';
             count(x ?? add(inside));
-            const trend = [...Array(last + 1).keys()].map(k => rate(x ? total(byProvince.get(x.n), k, k + SPAN) : add(calc(k, k + SPAN).filter(p => !s.island || p.g === s.island)))), max = Math.max(...trend, 1);
-            $('rhTrend').innerHTML = trend.map((v, k) => `<i class="${!s.whole && k === s.step ? 'on' : ''}" style="height:${v / max * 100}%" title="${pc(v)}"></i>`).join('');
-            $('rhTrend').setAttribute('aria-label', 'RTS % by four-week step: ' + trend.map(pc).join(', '));
+            const trend = [...Array(last + 1).keys()].map(k => rate(x ? total(byProvince.get(x.n), ...step(k)) : add(calc(...step(k)).filter(p => !s.island || p.g === s.island)))), max = Math.max(...trend, 1);
+            $('rhTrend').innerHTML = trend.map((v, k) => `<div class="${!s.pick && !s.whole && k === s.step ? 'on' : ''}" title="${day(step(k)[0])} to ${day(step(k)[1] - 1)}: ${pc(v)}"><b>${Math.round(v)}%</b><i style="height:${v / max * 60}px"></i><span>${day(step(k)[0])}</span></div>`).join('');
+            $('rhTrend').setAttribute('aria-label', 'RTS % by four-week step: ' + trend.map((v, k) => `from ${day(step(k)[0])} ${pc(v)}`).join(', '));
             $('rhTable').innerHTML = inside.filter(p => p.o).sort((p, q) => q.rate - p.rate).map(p => `<tr><td>${p.n}</td><td>${num(p.o)}</td><td>${num(p.r)}</td><td>${peso(p.rp)}</td><td>${pc(p.rate)}${p.low ? ' (few)' : ''}</td></tr>`).join('');
             for (const e of $('rhIsland').children) e.setAttribute('aria-pressed', e.dataset.k === s.island);
             $('rhWhole').setAttribute('aria-pressed', s.whole); $('rhStep').value = s.step;
         }
 
+        // Play, the slider and Whole period leave the picked dates, in the URL too.
+        const unpick = () => { if (s.pick) { s.pick = null; history.replaceState(history.state, '', location.pathname); } };
         const stop = () => { clearInterval(timer); timer = null; if ($('rhPlay')) $('rhPlay').textContent = 'Play'; };
         $('rhPlay').onclick = () => {
             if (timer) return stop();
-            s.whole = false;
+            unpick(); s.whole = false;
             if (s.step >= last) s.step = -1;
             const next = () => { if (!$('rhMap')) return stop(); s.step++; draw(); if (s.step >= last) stop(); };
             $('rhPlay').textContent = 'Pause'; timer = setInterval(next, 1300); next();
         };
-        $('rhWhole').onclick = () => { stop(); s.whole = !s.whole; draw(); };
-        $('rhStep').oninput = e => { stop(); s.whole = false; s.step = +e.target.value; draw(); };
+        $('rhWhole').onclick = () => { stop(); s.whole = !!s.pick || !s.whole; unpick(); draw(); };
+        $('rhStep').oninput = e => { stop(); unpick(); s.whole = false; s.step = +e.target.value; draw(); };
         $('rhIsland').onclick = e => { const k = e.target.dataset.k; if (k !== undefined) { s.island = k; s.sel = null; draw(); } };
         $('rhProduct').onchange = e => { s.product = e.target.value; draw(); };
         $('rhMap').onclick = $('rhList').onclick = e => { const t = e.target.closest('[data-i]'); if (t) { s.sel = s.sel === +t.dataset.i ? null : +t.dataset.i; draw(); } };

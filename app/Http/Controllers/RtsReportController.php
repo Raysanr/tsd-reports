@@ -20,10 +20,13 @@ class RtsReportController extends Controller
         $dateTo   = request('date_to',   session('filters.rts_report.date_to', $dateFrom));
         \App\Models\TsaShift::showDeletedFrom($dateFrom, $dateTo); // removed TSAs still show for days up to their removal
 
-        session([
-            'filters.rts_report.date_from' => $dateFrom,
-            'filters.rts_report.date_to'   => $dateTo,
-        ]);
+        // The Heatmap's dates are its own: usually weeks, not the other tabs' day or two.
+        if ($tab !== 'heatmap') {
+            session([
+                'filters.rts_report.date_from' => $dateFrom,
+                'filters.rts_report.date_to'   => $dateTo,
+            ]);
+        }
 
         // Funnel / Per Product / Heatmap / Stuck Orders tabs — only the open tab is computed.
         if ($tab !== 'tsa') {
@@ -32,7 +35,7 @@ class RtsReportController extends Controller
             return view('rts-report', compact('tab', 'dateFrom', 'dateTo') + match ($tab) {
                 'funnel'   => ['funnel' => OrderLifecycle::funnel($orders)],
                 'products' => ['productRows' => OrderLifecycle::productRows($orders), 'productTotal' => OrderLifecycle::row($orders)],
-                'heatmap'  => ['heat' => ProvinceRts::data()],
+                'heatmap'  => ['heat' => ProvinceRts::data() + ['pick' => self::pickedDays()]],
                 'stuck'    => ['stuckGroups' => OrderLifecycle::stuck()],
             });
         }
@@ -88,6 +91,20 @@ class RtsReportController extends Controller
         return view('rts-report', compact(
             'tab', 'dateFrom', 'dateTo', 'teamTables', 'grandTotalRts', 'grandTotalDelivered', 'grandShippedQty', 'grandShippedAmount'
         ));
+    }
+
+    /** The Heatmap's date range from the URL, or null for its usual four-week view. */
+    private static function pickedDays(): ?array
+    {
+        $days = [request('date_from'), request('date_to', request('date_from'))];
+        foreach ($days as $day) {
+            if (!is_string($day) || !Carbon::hasFormat($day, 'Y-m-d')) {
+                return null;
+            }
+        }
+        sort($days);
+
+        return $days;
     }
 
     /** Order IDs behind one RTS/Delivered cell — click-to-see popover. */

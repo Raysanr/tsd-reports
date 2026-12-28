@@ -151,7 +151,16 @@
 @include('partials.live-indicator')
 @endif
 
-{{-- Stuck Orders and Heatmap use their own fixed period, so no date controls. --}}
+@if($tab === 'heatmap')
+@include('partials.date-picker', [
+    'mode' => 'range', 'id' => 'drp', 'minDate' => $heat['from'],
+    'dateFrom' => \Illuminate\Support\Carbon::parse($heat['pick'][0] ?? \App\Support\ProvinceRts::firstDay()->addWeeks(\App\Support\ProvinceRts::WEEKS - 4)),
+    'dateTo' => \Illuminate\Support\Carbon::parse($heat['pick'][1] ?? \App\Support\ProvinceRts::firstDay()->addWeeks(\App\Support\ProvinceRts::WEEKS)->subDay()),
+    'submit' => 'navigate', 'navigateBase' => route('rts-report', ['tab' => 'heatmap']),
+])
+@endif
+
+{{-- Stuck Orders uses its own fixed period, so no date controls. --}}
 @if(!in_array($tab, ['stuck', 'heatmap'], true))
 @include('partials.date-picker', [
     'mode' => 'range', 'id' => 'drp',

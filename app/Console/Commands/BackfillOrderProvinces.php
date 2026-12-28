@@ -22,10 +22,9 @@ class BackfillOrderProvinces extends Command
 
     public function handle(): int
     {
-        // Only days the map shows: newer orders get their province from the normal
-        // sync, or here once their week joins the 12-week period.
-        $since = ProvinceRts::firstDay();
-        $until = $since->copy()->addWeeks(ProvinceRts::WEEKS);
+        // Only days the map can show.
+        $since = ProvinceRts::dataFrom();
+        $until = today()->addDay();
         $days = Order::whereNull('province')->where('pancake_inserted_at', '>=', $since)->where('pancake_inserted_at', '<', $until)
             ->selectRaw('DATE(pancake_inserted_at) as d')->groupBy('d')->orderByDesc('d')
             ->limit(max(1, (int) $this->option('days')))->pluck('d');
