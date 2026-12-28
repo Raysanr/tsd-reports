@@ -704,6 +704,15 @@ document.addEventListener('click', (e) => {
         .finally(() => pollLeadsTable());
 });
 
+// Only a field being filled in holds the refresh back. A clicked link or
+// button keeps the browser's focus too: after a click on a phone number the
+// table stopped refreshing, so leads transferred to Mariel at 11:57 AM were
+// missing from her list until 12:04 PM (2026-12-28).
+function isEditingLeadsTable(container) {
+    const el = document.activeElement;
+    return container.contains(el) && el.matches('select, textarea, input:not([type="checkbox"]), [contenteditable="true"]');
+}
+
 // Real-time-ish Leads table — re-fetches the same filtered URL every few
 // seconds and swaps in the freshly rendered table (see
 // LeadController::index()'s X-Table-Refresh branch), so a lead the scheduler
@@ -730,7 +739,7 @@ function pollLeadsTable(forceUrl, skipFocusGuard) {
     const container = document.getElementById('leads-table-container');
     if (!container) return;
 
-    if (!skipFocusGuard && container.contains(document.activeElement) && document.activeElement !== document.body) {
+    if (!skipFocusGuard && isEditingLeadsTable(container)) {
         return;
     }
 
@@ -754,7 +763,7 @@ function pollLeadsTable(forceUrl, skipFocusGuard) {
             // clicked into a form while it was in flight. Still skipped for
             // the search box's own forced refresh — see this function's
             // own doc comment.
-            if (!skipFocusGuard && container.contains(document.activeElement) && document.activeElement !== document.body) {
+            if (!skipFocusGuard && isEditingLeadsTable(container)) {
                 return;
             }
 
