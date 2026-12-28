@@ -380,7 +380,14 @@
                     </td>
                 </tr>
                 @forelse($group['tsas'] as $tsa)
-                <tr class="tsr-row {{ $tsa->is_hidden ? 'hidden' : '' }} odd:bg-emerald-50/40 dark:odd:bg-emerald-950/10 hover:bg-slate-50 dark:hover:bg-slate-800/60 {{ $group['isTiktok'] ? 'tsr-tiktok-row' : '' }}" data-tsa-id="{{ $tsa->id }}">
+                {{-- A removed TSA stops at the table holding her last working day
+                     (2026-12-28), unless a later one still has figures of hers. --}}
+                @php
+                    $goneBefore = $tsa->lastWorkingDay()?->lt($dates->first()->copy()->startOfDay())
+                        && $dates->every(fn ($date) => collect($group['dailyByKey']->get($tsa->id . ':' . $date->toDateString(), []))
+                            ->only(['gross_sales', 'net_income', 'total_orders', 'catered_leads'])->every(fn ($value) => (float) $value === 0.0));
+                @endphp
+                <tr class="tsr-row {{ $tsa->is_hidden || $goneBefore ? 'hidden' : '' }} odd:bg-emerald-50/40 dark:odd:bg-emerald-950/10 hover:bg-slate-50 dark:hover:bg-slate-800/60 {{ $group['isTiktok'] ? 'tsr-tiktok-row' : '' }}" data-tsa-id="{{ $tsa->id }}">
                     <td class="tsr-sticky tsr-sticky-body px-3 py-2 font-semibold text-ink dark:text-slate-100 whitespace-nowrap">{{ strtoupper($tsa->display_name) }}</td>
                     @foreach($dates as $date)
                         @php

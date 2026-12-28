@@ -79,6 +79,33 @@ class RemovedTsaKeepsHistoryTest extends TestCase
         $this->assertNotContains('Gemma', $this->tsaPerformanceKeys('2026-11-01', '2026-11-01'), 'gone from the day after her last day, though removed Nov 2');
     }
 
+    /** Summary Sales Report, 2026-12-28: a removed TSA's row stops at the
+     *  7-day table holding her last working day. */
+    public function test_summary_sales_tables_after_her_last_day_leave_her_out(): void
+    {
+        $gemma = $this->removeGemmaOn('2026-12-28');
+        \Illuminate\Support\Facades\DB::table('tsa_shifts')->where('id', $gemma->id)->update(['created_at' => '2026-01-01 00:00:00', 'last_day' => '2026-12-08']);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        Carbon::setTestNow('2026-12-28 18:00:00');
+
+        // Tables: Dec 1-7, 8-14, 15-21. true = her row is hidden.
+        $hidden = function () use ($gemma) {
+            $html = $this->get(route('data.tsa-sales', ['date_from' => '2026-12-01', 'date_to' => '2026-12-21']))->assertOk()->getContent();
+            preg_match_all('/<tr class="tsr-row ([^"]*)" data-tsa-id="' . $gemma->id . '"/', $html, $rows);
+
+            return array_map(fn ($class) => in_array('hidden', explode(' ', $class), true), $rows[1]);
+        };
+        $this->assertSame([false, false, true], $hidden());
+
+        // figures dated after her last day are never hidden
+        Order::factory()->create([
+            'pancake_order_id' => 'late', 'team' => 'SH Naturals', 'tsa_name' => 'Gemma', 'product' => 'Sinuxyl',
+            'raw_tags' => ['SINUXYL', 'CONFIRMED VIA CALL'], 'disposition' => 'CONFIRMED VIA CALL', 'is_upsell' => false,
+            'status_code' => 1, 'pancake_created_at' => '2026-12-16 10:00:00', 'synced_at' => now(),
+        ]);
+        $this->assertSame([false, false, false], $hidden());
+    }
+
     public function test_removing_asks_for_a_last_working_day_that_can_be_changed_later(): void
     {
         $gemma = TsaShift::where('tsa_key', 'Gemma')->firstOrFail();
