@@ -68,7 +68,7 @@ class RtsHeatmapTest extends TestCase
         $this->order('today', 3, 900, 'Cebu', (int) ProvinceRts::firstDay()->diffInDays(today()));
         $this->order('too-old', 3, 900, 'Cebu', -1 - $before);
 
-        $heat = $this->get(route('rts-report', ['tab' => 'heatmap']))->assertOk()->assertSee('Still filling in provinces')->viewData('heat');
+        $heat = $this->get(route('rts-report', ['tab' => 'heatmap']))->assertOk()->assertSee('Still filling in provinces')->assertSee('Delivered %')->assertSee('data-v="del"', false)->viewData('heat');
         $cells = collect($heat['cells']);
         $cebu = $cells->where(0, 'Cebu');
 
