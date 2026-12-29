@@ -20,19 +20,20 @@ class RtsReportController extends Controller
         $dateTo   = request('date_to',   session('filters.rts_report.date_to', $dateFrom));
         \App\Models\TsaShift::showDeletedFrom($dateFrom, $dateTo); // removed TSAs still show for days up to their removal
 
-        // The Heatmap's dates are its own: usually weeks, not the other tabs' day or two.
-        if ($tab !== 'heatmap') {
+        // The Heatmap's and Weekly's dates are their own: weeks, not the other tabs' day or two.
+        if (!in_array($tab, ['heatmap', 'weekly'], true)) {
             session([
                 'filters.rts_report.date_from' => $dateFrom,
                 'filters.rts_report.date_to'   => $dateTo,
             ]);
         }
 
-        // Funnel / Per Product / Heatmap / Stuck Orders tabs — only the open tab is computed.
+        // Weekly / Funnel / Per Product / Heatmap / Stuck Orders tabs — only the open tab is computed.
         if ($tab !== 'tsa') {
-            $orders = in_array($tab, ['stuck', 'heatmap'], true) ? null : OrderLifecycle::orders($dateFrom, $dateTo);
+            $orders = in_array($tab, ['weekly', 'stuck', 'heatmap'], true) ? null : OrderLifecycle::orders($dateFrom, $dateTo);
 
             return view('rts-report', compact('tab', 'dateFrom', 'dateTo') + match ($tab) {
+                'weekly'   => ['weekly' => \App\Support\WeeklyRts::data(is_string(request('week')) ? request('week') : null)],
                 'funnel'   => ['funnel' => OrderLifecycle::funnel($orders)],
                 'products' => ['productRows' => OrderLifecycle::productRows($orders), 'productTotal' => OrderLifecycle::row($orders)],
                 'reasons'  => self::reasons($orders),
@@ -89,8 +90,10 @@ class RtsReportController extends Controller
         $grandShippedQty     = $teamTables->sum('total_shipped_qty');
         $grandShippedAmount  = $teamTables->sum('total_shipped_amount');
 
+        $tsaReturns = \App\Support\TsaReturns::table(OrderLifecycle::orders($dateFrom, $dateTo));
+
         return view('rts-report', compact(
-            'tab', 'dateFrom', 'dateTo', 'teamTables', 'grandTotalRts', 'grandTotalDelivered', 'grandShippedQty', 'grandShippedAmount'
+            'tab', 'tsaReturns', 'dateFrom', 'dateTo', 'teamTables', 'grandTotalRts', 'grandTotalDelivered', 'grandShippedQty', 'grandShippedAmount'
         ));
     }
 

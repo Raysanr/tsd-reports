@@ -41,7 +41,16 @@
             'important' => false,
             'meta' => 'Daily Target · Today',
         ]);
-    $anbItems = $anbItems->concat($anbHits)->values();
+    // Weekly RTS summary (2026-12-29): admins only, new every Monday.
+    $anbRts = null;
+    if (auth()->user()->isAtLeastAdmin() && !\App\Support\DataSet::isPartners()) {
+        try {
+            $anbRts = \App\Support\WeeklyRts::notice();
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+    $anbItems = $anbItems->concat($anbRts ? [$anbRts] : [])->concat($anbHits)->values();
 @endphp
 @if($anbItems->isNotEmpty())
 <style>
@@ -71,7 +80,7 @@
     @keyframes anb-in { from { transform: translateY(-100%); } }
     @keyframes anb-swap { from { opacity: 0; transform: translateY(-4px); } }
 
-    .anb-dlg { width: min(480px, calc(100vw - 32px)); box-sizing: border-box; border: 0; border-radius: 20px; padding: 24px; background: #ffffff; color: #0f172a;
+    .anb-dlg { margin: auto; width: min(480px, calc(100vw - 32px)); box-sizing: border-box; border: 0; border-radius: 20px; padding: 24px; background: #ffffff; color: #0f172a;
         box-shadow: 0 24px 60px -18px rgba(15,23,42,.35); font-family: inherit; }
     html.dark .anb-dlg { background: #151b26; color: #f1f5f9; }
     .anb-dlg[open] { animation: anb-pop-in .32s cubic-bezier(.22,1,.36,1) both; }
@@ -107,6 +116,7 @@
     <div class="anb-d-head"><span class="anb-d-meta" data-anb-meta></span><button type="button" class="anb-d-x" data-anb-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <h2 id="anbReadTitle" data-anb-rtitle></h2>
     <p class="anb-d-body" data-anb-rbody></p>
+    <p data-anb-rlink hidden style="margin:16px 0 0"><a style="color:inherit;font-weight:700;text-decoration:underline"></a></p>
     <button type="button" class="anb-d-ok" data-anb-rok>Got it</button>
 </dialog>
 <script id="anbData" type="application/json">@json($anbItems)</script>
@@ -185,6 +195,9 @@
         const b = dlg.querySelector('[data-anb-rbody]');
         b.textContent = current.body;
         b.hidden = !current.body;
+        const link = dlg.querySelector('[data-anb-rlink]');
+        link.hidden = !current.url;
+        if (current.url) { link.firstElementChild.href = current.url; link.firstElementChild.textContent = current.link; }
         dlg.classList.remove('is-closing');
         dlg.showModal();
     });
