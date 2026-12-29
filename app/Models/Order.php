@@ -15,6 +15,7 @@ class Order extends Model
         'pancake_order_id',
         'customer_phone',
         'province',
+        'returned_reason',
         'team',
         'tsa_name',
         'disposition',

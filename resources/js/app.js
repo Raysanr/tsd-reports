@@ -894,7 +894,7 @@ function swapInputsForSnapshot(root) {
         // Fixed positioning (not absolute) so it isn't clipped by the table's
         // own overflow-auto scroll container — computed from the cell's
         // viewport coordinates instead.
-        const maxLeft = window.innerWidth - 240;
+        const maxLeft = window.innerWidth - Math.max(240, el.offsetWidth + 8);
         el.style.left = `${Math.max(8, Math.min(rect.left, maxLeft))}px`;
 
         // Flip above the cell when there isn't enough room below (bug fix,
@@ -1036,7 +1036,7 @@ function swapInputsForSnapshot(root) {
                 popover.innerHTML = orders.map(o => `
                     <div class="flex items-center justify-between gap-4 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-b-0">
                         <span class="text-primary font-semibold cursor-pointer hover:underline order-id-copy" data-copy-order-id="${escapeHtml(o.id)}" title="Click to copy">${escapeHtml(o.id)}</span>
-                        ${o.status ? `<span class="text-slate-400 dark:text-slate-500" style="user-select:none">${escapeHtml(o.status)}</span>` : ''}
+                        ${o.status ? `<span class="text-slate-400 dark:text-slate-500" style="user-select:none">${escapeHtml(o.status)}${o.reason ? `<span class="block text-slate-600 dark:text-slate-300" style="max-width:240px">${escapeHtml(o.reason)}</span>` : ''}</span>` : ''}
                         <span class="text-slate-400 dark:text-slate-500 whitespace-nowrap" style="user-select:none">${escapeHtml(o.time || '—')}</span>
                     </div>
                 `).join('');

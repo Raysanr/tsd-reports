@@ -35,6 +35,7 @@ class RtsReportController extends Controller
             return view('rts-report', compact('tab', 'dateFrom', 'dateTo') + match ($tab) {
                 'funnel'   => ['funnel' => OrderLifecycle::funnel($orders)],
                 'products' => ['productRows' => OrderLifecycle::productRows($orders), 'productTotal' => OrderLifecycle::row($orders)],
+                'reasons'  => self::reasons($orders),
                 'heatmap'  => ['heat' => ProvinceRts::data() + ['pick' => self::pickedDays()]],
                 'stuck'    => ['stuckGroups' => OrderLifecycle::stuck()],
             });
@@ -93,6 +94,43 @@ class RtsReportController extends Controller
         ));
     }
 
+    /** Reasons tab: returned orders by why they came back, for one TSA and/or
+     *  product. The two choices are remembered so new dates keep them. */
+    private static function reasons(\Illuminate\Support\Collection $orders): array
+    {
+        $choice = function (string $name) {
+            $key = "filters.rts_report.reason_{$name}";
+            if (request()->has($name)) {
+                session([$key => is_string(request($name)) ? request($name) : null]);
+            }
+
+            return session($key);
+        };
+        $tsas = OrderLifecycle::tsaNames()->sort();
+        $tsa = $tsas->has($choice('tsa') ?? '') ? $choice('tsa') : null;
+
+        $returned = OrderLifecycle::inColumn($orders, 'returns')->values();
+        $catalog = OrderLifecycle::products();
+        $ids = OrderLifecycle::productIds($returned, $catalog);
+        $names = $catalog->pluck('display_name', 'id');
+        $products = $ids->unique()->mapWithKeys(fn ($id) => [$id => $names[$id] ?? 'Other / no product match'])
+            ->sortBy(fn ($name, $id) => [$id === 0 ? 1 : 0, $name]);
+        // A remembered product with no returns on these dates stays in the list, so it can be seen and cleared.
+        $product = ctype_digit((string) $choice('product')) ? (int) $choice('product') : null;
+        if ($product !== null && !$products->has($product)) {
+            $names->has($product) ? $products->put($product, $names[$product]) : $product = null;
+        }
+
+        $shown = $returned
+            ->when($tsa !== null, fn ($os) => $os->where('tsa_name', $tsa))
+            ->when($product !== null, fn ($os) => $os->filter(fn (Order $o) => $ids[$o->id] === $product));
+
+        return [
+            'reasonRows' => \App\Support\ReturnReason::rows($shown),
+            'reasonTsas' => $tsas, 'reasonTsa' => $tsa, 'reasonProducts' => $products, 'reasonProduct' => $product,
+        ];
+    }
+
     /** The Heatmap's date range from the URL, or null for its usual four-week view. */
     private static function pickedDays(): ?array
     {
@@ -138,7 +176,9 @@ class RtsReportController extends Controller
             if (ctype_digit((string) $request->query('product'))) {
                 $matched = OrderLifecycle::forProduct($matched, (int) $request->query('product'));
             }
-            $matched = OrderLifecycle::inColumn($matched, substr($column, 5));
+            $matched = str_starts_with($column, 'life-reason-')
+                ? \App\Support\ReturnReason::filter(OrderLifecycle::inColumn($matched, 'returns'), substr($column, 12))
+                : OrderLifecycle::inColumn($matched, substr($column, 5));
         } else {
             $matched = \App\Support\ActualSplit::ordersInBucket($orders, $bucket);
         }
@@ -150,6 +190,7 @@ class RtsReportController extends Controller
                 'id'     => $o->pancake_order_id,
                 'status' => ($o->status_label ?? "Unknown ({$o->status_code})") . ' · ₱' . number_format($o->realUpsellAmount(), 2),
                 'time'   => Carbon::parse($o->pancake_inserted_at ?? $o->pancake_created_at)->format('M j, g:i A'),
+                'reason' => $o->returned_reason && \App\Support\ReturnReason::isReturned($o->status_code) ? \App\Support\ReturnReason::text($o->returned_reason) : null,
             ]);
     }
 }

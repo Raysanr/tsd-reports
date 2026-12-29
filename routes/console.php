@@ -280,6 +280,10 @@ Schedule::command(\App\Console\Commands\CheckUpsellConfirmations::class)->everyF
 // skips a slot whenever another job is still running.
 Schedule::command(\App\Console\Commands\BackfillOrderProvinces::class)->everyFiveMinutes()->withoutOverlapping(10);
 
+// RTS Reasons (2026-12-29): why returned orders came back, for those the order
+// sync hasn't saved a reason for. One query once nothing is left.
+Schedule::command(\App\Console\Commands\BackfillReturnReasons::class)->everyFiveMinutes()->withoutOverlapping(10);
+
 // Work out the heatmap's numbers ahead of time so the page opens fast. Checked
 // every minute but only runs when they are due, so a skipped slot can't delay it.
 Schedule::command('rts:refresh-heatmap')->everyMinute()->when(fn () => \App\Support\ProvinceRts::isStale())->withoutOverlapping(10);
