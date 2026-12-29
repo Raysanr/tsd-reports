@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Setting;
 use App\Models\TsaShift;
 use App\Models\User;
+use App\Support\CourierNotes;
 use App\Support\ReturnReason;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -107,6 +108,34 @@ class RtsReasonsTest extends TestCase
             }
         }
         $this->assertSame(['call-1', 'call-2', 'call-3'], $this->ids('reason-unreachable'));
+
+        $refused = $rows->firstWhere('key', 'mixed');
+        $this->assertSame('Customer refused the parcel, no reason given', $refused['label']);
+        $this->assertSame(ReturnReason::text(self::MIXED), $refused['reasons'][0]['label']); // Pancake's wording stays findable
+    }
+
+    /** One failure logged twice in a day, and both of Pancake's note formats. */
+    private const NOTES = [
+        ['status' => 'Return Register by【CP】', 'note' => '', 'update_at' => '2026-12-27T04:00:00'],
+        ['status' => 'Problematic', 'note' => 'Problematic register by【CP】,reason【No Reason to Reject without Opening the Box】', 'updated_at' => '2026-12-26T00:30:00+08:00'],
+        ['status' => 'package is Delivery Failed', 'note' => 'Problematic register by【CP】,reason【The call is Turned Off.】', 'update_at' => '2026-12-24T16:30:00'], // Dec 25, 12:30 AM in Manila
+        ['status' => 'package is Delivery Failed', 'note' => 'Problematic register by【CP】,reason【The call is Turned Off.】', 'update_at' => '2026-12-25T03:00:00'],
+    ];
+
+    public function test_courier_notes_are_read_by_manila_day_and_shown_on_each_order(): void
+    {
+        $raw = ['status' => 5, 'partner' => ['extend_update' => self::NOTES]];
+        $this->assertSame(['courier_reason' => 'No Reason to Reject without Opening the Box', 'failed_days' => 2], CourierNotes::fromRaw($raw));
+        $this->assertSame(['courier_reason' => null, 'failed_days' => null], CourierNotes::fromRaw(['status' => 3] + $raw));
+        $this->assertSame(['courier_reason' => '', 'failed_days' => 0], CourierNotes::fromRaw(['status' => 5, 'partner' => null]));
+        $this->assertSame('Phone turned off · failed on 1 day', CourierNotes::text('The call is Turned Off.', 1));
+        $this->assertSame('Center Missplitting', CourierNotes::text('Center Missplitting..', 0));
+
+        $this->order('a', 5, 100, self::MIXED, CourierNotes::fromRaw($raw));
+        $this->order('b', 5, 100, self::MIXED);
+        $rows = collect($this->getJson(route('rts-report.drilldown', ['team' => 'all', 'date_from' => today()->toDateString(), 'column' => 'life-reason-mixed']))->json())->keyBy('id');
+        $this->assertSame('Refused without opening, no reason given · failed on 2 days', $rows['a']['courier']);
+        $this->assertNull($rows['b']['courier']);
     }
 
     public function test_tsa_and_product_choices_filter_and_are_remembered(): void
@@ -138,36 +167,43 @@ class RtsReasonsTest extends TestCase
     {
         $now = now('UTC')->format('Y-m-d\TH:i:s');
         $raw = fn (int $id, int $status, ?string $reason) => ['id' => $id, 'status' => $status, 'inserted_at' => $now, 'updated_at' => $now,
-            'tags' => [['name' => 'CANPRO']], 'items' => [], 'returned_reason_name' => $reason];
+            'tags' => [['name' => 'CANPRO']], 'items' => [], 'returned_reason_name' => $reason, 'partner' => ['extend_update' => self::NOTES]];
         Http::fake(['pos.pages.fm/api/v1/shops/*/orders*' => Http::response(['data' => [
             $raw(71, 5, self::NO_ANSWER . '     '), $raw(72, 3, null), $raw(73, 5, null),
         ]])]);
 
         $this->artisan('pancake:sync-today');
         $this->assertSame(['71' => self::NO_ANSWER, '72' => null, '73' => ''], Order::orderBy('pancake_order_id')->pluck('returned_reason', 'pancake_order_id')->all());
+        $this->assertSame(['71' => 2, '72' => null, '73' => 2], Order::orderBy('pancake_order_id')->pluck('failed_days', 'pancake_order_id')->all());
     }
 
     public function test_backfill_checks_each_returned_order_once(): void
     {
         $this->order('1', 5, 100, null);
         $this->order('2', 4, 100, null);
-        $this->order('3', 5, 100, 'Other reason');
+        $this->order('3', 5, 100, 'Other reason', ['courier_reason' => '', 'failed_days' => 0]);
         $this->order('4', 3, 100, null);
         $this->order('5', 5, 100, null);
         $this->order('6', 5, 100, null);
+        $this->order('7', 5, 100, 'Other reason'); // reason saved, J&T's notes not yet
+        $this->order('8', 5, 100, 'Other reason'); // deleted in Pancake since
         Http::fake([
+            '*/orders/8*' => Http::response([], 404),
             '*/orders/1*' => Http::response(['data' => ['id' => 1, 'returned_reason_name' => 'Other reason  ']]),
+            '*/orders/7*' => Http::response(['data' => ['id' => 7, 'returned_reason_name' => 'Other reason', 'partner' => ['extend_update' => self::NOTES]]]),
             '*/orders/2*' => Http::response(['data' => ['id' => 2, 'returned_reason_name' => null]]),
             '*/orders/5*' => Http::response([], 404),
             '*/orders/6*' => Http::response([], 500), // retried next time
         ]);
 
         $this->artisan('pancake:backfill-return-reasons')->assertSuccessful();
-        $this->assertSame(['1' => 'Other reason', '2' => '', '3' => 'Other reason', '4' => null, '5' => '', '6' => null],
+        $this->assertSame(['1' => 'Other reason', '2' => '', '3' => 'Other reason', '4' => null, '5' => '', '6' => null, '7' => 'Other reason', '8' => 'Other reason'],
             Order::orderBy('pancake_order_id')->pluck('returned_reason', 'pancake_order_id')->all());
-        Http::assertSentCount(4);
+        $this->assertSame(['1' => 0, '2' => 0, '3' => 0, '4' => null, '5' => 0, '6' => null, '7' => 2, '8' => 0],
+            Order::orderBy('pancake_order_id')->pluck('failed_days', 'pancake_order_id')->all());
+        Http::assertSentCount(6);
 
         $this->artisan('pancake:backfill-return-reasons')->assertFailed(); // only the failing one left
-        Http::assertSentCount(5);
+        Http::assertSentCount(7);
     }
 }

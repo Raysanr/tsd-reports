@@ -16,6 +16,8 @@ class Order extends Model
         'customer_phone',
         'province',
         'returned_reason',
+        'courier_reason',
+        'failed_days',
         'team',
         'tsa_name',
         'disposition',

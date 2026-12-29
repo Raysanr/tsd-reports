@@ -18,8 +18,10 @@ class ReturnReason
     /** Group => [label, pattern]. First match wins. Pancake has 50 or so
      *  reasons, several meaning the same thing. */
     private const GROUPS = [
-        // One single choice in Pancake: the six causes can't be told apart.
-        'mixed'       => ['Wrong product, wrong COD, late, fake order, changed mind or damaged', '~^Wrong product/~i'],
+        // One single choice in Pancake. Not proof of any of its six causes: J&T
+        // had "No Reason to Reject without Opening the Box" on all 112 such
+        // returns of Dec 1-28, 2026.
+        'mixed'       => ['Customer refused the parcel, no reason given', '~^Wrong product/~i'],
         'unreachable' => ["Customer can't be reached or doesn't respond", '~cannot contact|unreachable|unresponsive~i'],
         'reschedule'  => ['Asked to reschedule', '~reschedule~i'],
         'seller'      => ["Seller's fault (fake, invalid or unclear order)", '~sellers? fault~i'],
@@ -123,8 +125,9 @@ class ReturnReason
                     ->sortByDesc('qty')->values();
 
                 return $cell($group, self::GROUPS[$group][0] ?? self::LAST[$group], $orders)
-                    // A single reason would only repeat its group's row.
-                    + ['reasons' => $reasons->count() > 1 || $group === 'small' ? $reasons : collect()];
+                    // A single reason would only repeat its group's row, except
+                    // 'mixed', whose name in Pancake is nothing like ours.
+                    + ['reasons' => $reasons->count() > 1 || in_array($group, ['small', 'mixed'], true) ? $reasons : collect()];
             })
             ->sortBy(fn (array $row) => [array_search($row['key'], $last, true) === false ? 0 : 1 + array_search($row['key'], $last, true), -$row['qty']])
             ->values();

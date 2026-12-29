@@ -616,6 +616,7 @@ class SyncTodayOrders extends Command
                 'customer_phone'          => $raw['bill_phone_number'] ?? ($raw['customer']['phone_numbers'][0] ?? null),
                 'province'                => \App\Support\OrderProvince::fromRaw($raw), // RTS Heatmap
                 'returned_reason'         => \App\Support\ReturnReason::fromRaw($raw), // RTS Reasons
+                ...\App\Support\CourierNotes::fromRaw($raw), // courier_reason, failed_days
                 'team'                    => $team,
                 'tsa_name'                => $tsaInfo['name'],
                 'disposition'             => $disposition,
@@ -732,7 +733,7 @@ class SyncTodayOrders extends Command
                 $chunk,
                 ['pancake_order_id'],
                 [
-                    'customer_phone', 'province', 'returned_reason',
+                    'customer_phone', 'province', 'returned_reason', 'courier_reason', 'failed_days',
                     'team', 'tsa_name', 'disposition', 'product', 'base_product', 'bundle_description', 'pancake_product_ids', 'amount', 'raw_tags',
                     'is_upsell', 'is_cancelled_upsell', 'cancelled_upsell_amount',
                     'is_returned_upsell', 'returned_upsell_amount',

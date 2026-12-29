@@ -191,6 +191,7 @@ class RtsReportController extends Controller
                 'status' => ($o->status_label ?? "Unknown ({$o->status_code})") . ' · ₱' . number_format($o->realUpsellAmount(), 2),
                 'time'   => Carbon::parse($o->pancake_inserted_at ?? $o->pancake_created_at)->format('M j, g:i A'),
                 'reason' => $o->returned_reason && \App\Support\ReturnReason::isReturned($o->status_code) ? \App\Support\ReturnReason::text($o->returned_reason) : null,
+                'courier' => \App\Support\ReturnReason::isReturned($o->status_code) ? \App\Support\CourierNotes::text($o->courier_reason, $o->failed_days) : null,
             ]);
     }
 }

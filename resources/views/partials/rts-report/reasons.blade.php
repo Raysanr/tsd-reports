@@ -66,5 +66,5 @@
     </table>
     </div>
 </div>
-<p class="mt-3 text-xs text-slate-500 dark:text-slate-400">Reasons come from Pancake, by the date ordered. Similar ones are grouped, with Pancake's own wording under each group. Orders still on their way back are included.</p>
+<p class="mt-3 text-xs text-slate-500 dark:text-slate-400">Reasons come from Pancake, by the date ordered. Similar ones are grouped, with Pancake's own wording under each group. Orders still on their way back are included. Click a row to see each order with J&amp;T's own reason and how many days its delivery failed.</p>
 @endif
