@@ -110,7 +110,14 @@ Schedule::command(LinkSeparateParcelOrders::class)->hourly()->withoutOverlapping
 // 2026-08-21 comment this schedule inherited its own reasoning from), so 30
 // minutes of overlap protection no longer makes sense against a 15-minute
 // gap between runs; 10 still gives comfortable headroom.
-Schedule::command(ReconcileOrderStatuses::class)->everyFifteenMinutes()->withoutOverlapping(10);
+//
+// Split in two (2027-01-02, Railway cost plan step 3b): checking 30 days no
+// longer finishes in seconds. It was cut off at the 9½-minute cap on every
+// run, so the later passes never ran. The last 3 days stay on 15 minutes; all
+// 30 days run once a night, in the background so the every-minute jobs don't
+// wait behind it.
+Schedule::command(ReconcileOrderStatuses::class, ['--days' => 3])->everyFifteenMinutes()->withoutOverlapping(10);
+Schedule::command(ReconcileOrderStatuses::class, ['--days' => 30])->dailyAt('02:17')->timezone('Asia/Manila')->withoutOverlapping(60)->runInBackground();
 
 // Tag repair alone, every 5 minutes (2026-12-06): a missing TSA name tag
 // lets another TSA take the order in Pancake, so it can't wait behind the
@@ -287,6 +294,10 @@ Schedule::command(\App\Console\Commands\BackfillReturnReasons::class)->everyFive
 // Work out the heatmap's numbers ahead of time so the page opens fast. Checked
 // every minute but only runs when they are due, so a skipped slot can't delay it.
 Schedule::command('rts:refresh-heatmap')->everyMinute()->when(fn () => \App\Support\ProvinceRts::isStale())->withoutOverlapping(10);
+
+// Error alerts (2027-01-02): order or lead sync with no successful run lately.
+// Failed jobs are caught as they happen — see App\Support\SystemAlerts.
+Schedule::command(\App\Console\Commands\CheckSystemAlerts::class)->everyFiveMinutes()->withoutOverlapping(5);
 
 // Hard runtime cap (2026-10-17, Railway cost spike): every withoutOverlapping()
 // job above is killed 30s before its own overlap lock expires. The short locks

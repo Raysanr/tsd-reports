@@ -37,5 +37,5 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->report(fn (\Throwable $e) => \App\Support\SystemAlerts::exception($e));
     })->create();

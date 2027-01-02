@@ -382,7 +382,13 @@
                     @endif
 
                     <dt class="text-slate-400">TSA</dt>
-                    <dd class="text-slate-700 dark:text-slate-200">{{ $lead->tsa?->display_name ?? 'Unassigned' }}</dd>
+                    <dd class="text-slate-700 dark:text-slate-200">{{ $lead->tsa?->display_name ?? 'Unassigned' }}
+                        @php $unassignedReason = \App\Support\UnassignedReason::forLeads([$lead])[$lead->id] ?? null; @endphp
+                        @if($unassignedReason)
+                        @include('calls.leads._unassigned-reason', ['reason' => $unassignedReason])
+                        <span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{{ $unassignedReason['detail'] }}</span>
+                        @endif
+                    </dd>
 
                     <dt class="text-slate-400">Assigned</dt>
                     <dd class="text-slate-700 dark:text-slate-200">{{ $lead->assigned_at?->format('M j, g:i A') ?? '—' }}</dd>

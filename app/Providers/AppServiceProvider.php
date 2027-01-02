@@ -28,6 +28,9 @@ class AppServiceProvider extends ServiceProvider
         // URL prefix — see App\Support\DataSet.
         \App\Support\DataSet::boot();
 
+        // Failed scheduled jobs → admins' alert bar and chat.
+        \App\Support\SystemAlerts::listen();
+
         // Scheduler container start (2026-10-30): a redeploy kills the old
         // container mid-run, leaving its withoutOverlapping() locks behind,
         // so the new one skipped pancake:sync-leads / sync-today for up to

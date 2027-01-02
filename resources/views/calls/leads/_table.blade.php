@@ -60,6 +60,7 @@
             </tr>
         </thead>
         <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+            @php $unassignedReasons = auth()->user()->isAtLeastAdmin() ? \App\Support\UnassignedReason::forLeads($leads) : []; @endphp
             @foreach($leads as $lead)
             {{-- has-[.leadCheckbox:checked]: (Tailwind 4's native :has() variant) tints
                  a selected row the same primary color the bulk bar itself uses, so
@@ -265,6 +266,8 @@
                             @endforeach
                         </select>
                     </form>
+                    {{-- High RTS already has its own label next to the name. --}}
+                    @include('calls.leads._unassigned-reason', ['reason' => $lead->high_rts ? null : ($unassignedReasons[$lead->id] ?? null)])
                 </td>
                 @endif
                 <td data-label="Product" class="px-4 py-3 sm:text-center text-slate-600 dark:text-slate-300">

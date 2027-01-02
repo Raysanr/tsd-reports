@@ -54,9 +54,10 @@ class LeadSyncSkippedOrdersTest extends TestCase
 
         $byOrder = $rows->keyBy('order');
         $this->assertStringContainsString('Duplicate order', $byOrder['7002']['reason']);
-        $this->assertStringContainsString('Product Management', $byOrder['7003']['reason']);
+        $this->assertSame('Product not set up', $byOrder['7003']['reason']);
+        $this->assertStringContainsString('Product Management', $byOrder['7003']['detail']);
         $this->assertStringContainsString('Duplicated by logistics', $byOrder['7004']['reason']);
-        // No TSA logged in during the test → the real lead waits, and says so.
-        $this->assertStringContainsString('no TSA online', $byOrder['7001']['reason']);
+        // Nobody handles Sinuxyl in this test → the real lead waits, and says so.
+        $this->assertSame('No TSA ticked', $byOrder['7001']['reason']);
     }
 }

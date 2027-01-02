@@ -50,7 +50,9 @@
             report($e);
         }
     }
-    $anbItems = $anbItems->concat($anbRts ? [$anbRts] : [])->concat($anbHits)->values();
+    // System alerts (2027-01-02): failed jobs, stopped syncs, page errors.
+    $anbAlerts = auth()->user()->isAtLeastAdmin() ? \App\Support\SystemAlerts::barItems() : collect();
+    $anbItems = $anbAlerts->concat($anbItems)->concat($anbRts ? [$anbRts] : [])->concat($anbHits)->values();
 @endphp
 @if($anbItems->isNotEmpty())
 <style>

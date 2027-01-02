@@ -74,4 +74,10 @@ return [
         'mc_shared_exec_pct' => env('TELESALES_MC_SHARED_EXEC_PCT', 100),
     ],
 
+    // Error alerts (App\Support\SystemAlerts): a Slack, Google Chat or Discord
+    // incoming-webhook address. Empty = alerts show in the app only.
+    'alerts' => [
+        'webhook_url' => env('ALERT_WEBHOOK_URL'),
+    ],
+
 ];
