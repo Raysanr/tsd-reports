@@ -28,6 +28,15 @@ class SyncHealth
         ];
     }
 
+    /** A crashed run's error for the run history. A QueryException's own message
+     *  carries the full SQL with customer data, so only the driver's error is kept. */
+    public static function crashMessage(\Throwable $e): string
+    {
+        $e = $e instanceof \Illuminate\Database\QueryException ? ($e->getPrevious() ?? $e) : $e;
+
+        return 'Sync crashed: ' . mb_substr((string) self::redactSecrets($e->getMessage()), 0, 500);
+    }
+
     /** Strips known secret query-string values from an error message before it's
      *  persisted or shown anywhere. SyncRun.error_message and
      *  drive_sync_last_message can both contain a raw request URI (SyncTodayOrders

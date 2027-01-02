@@ -33,7 +33,8 @@ class LeadSyncSkip extends Model
             'detail'           => $detail,
             'customer_name'    => $raw['bill_full_name'] ?? $raw['customer']['name'] ?? null,
             'phone_number'     => $raw['bill_phone_number'] ?? ($raw['customer']['phone_numbers'][0] ?? null),
-            'item_name'        => $raw['items'][0]['variation_info']['name'] ?? $raw['items'][0]['product_name'] ?? null,
+            // Column limit is 255; one longer name used to crash the whole leads sync.
+            'item_name'        => mb_substr((string) ($raw['items'][0]['variation_info']['name'] ?? $raw['items'][0]['product_name'] ?? ''), 0, 255) ?: null,
             'creator_name'     => $raw['creator']['name'] ?? null,
             'order_created_at' => isset($raw['inserted_at']) ? Carbon::parse($raw['inserted_at'], 'UTC')->setTimezone('Asia/Manila') : null,
         ]);

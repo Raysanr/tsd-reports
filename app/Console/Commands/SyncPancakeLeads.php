@@ -66,8 +66,13 @@ class SyncPancakeLeads extends Command
         Setting::set('pancake_sync_leads_running', '1');
         Setting::set('pancake_sync_leads_last_run', now()->toIso8601String());
 
+        $runStart = now();
         try {
             return $this->doSync();
+        } catch (\Throwable $e) {
+            // Without this a crash left no run on Sync Health at all.
+            $this->recordRun($runStart, 0, 0, 0, false, \App\Support\SyncHealth::crashMessage($e));
+            throw $e;
         } finally {
             Setting::set('pancake_sync_leads_running', '');
         }

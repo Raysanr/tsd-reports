@@ -101,6 +101,10 @@ class SyncTodayOrders extends Command
 
         try {
             return $this->doSync($runStart);
+        } catch (\Throwable $e) {
+            // Without this a crash left no run on Sync Health at all.
+            $this->recordRun($runStart, success: false, errorMessage: SyncHealth::crashMessage($e));
+            throw $e;
         } finally {
             Setting::set('pancake_sync_running', '');
         }
@@ -619,10 +623,13 @@ class SyncTodayOrders extends Command
                 ...\App\Support\CourierNotes::fromRaw($raw), // courier_reason, failed_days
                 'team'                    => $team,
                 'tsa_name'                => $tsaInfo['name'],
-                'disposition'             => $disposition,
-                'product'                 => $productName,
-                'base_product'            => $baseProductName,
-                'bundle_description'      => $bundleDescription,
+                // Clipped to the columns' 255 limit: Postgres rejects the whole
+                // batch for one longer value (PEAK.CO, 2026-12-27: a 277-char
+                // product name stopped every sync for two hours).
+                'disposition'             => self::clip($disposition),
+                'product'                 => self::clip($productName),
+                'base_product'            => self::clip($baseProductName),
+                'bundle_description'      => self::clip($bundleDescription),
                 // Every real line item's own product_id (a stable Pancake UUID,
                 // NOT the small POS-panel display badge like "643" — that lives
                 // on the product catalog entry, not the order item) — see the
@@ -746,6 +753,11 @@ class SyncTodayOrders extends Command
                 ]
             );
         }
+    }
+
+    private static function clip(?string $value): ?string
+    {
+        return $value === null ? null : mb_substr($value, 0, 255);
     }
 
     /** Persist one row per run so the dashboard can show real sync activity over
